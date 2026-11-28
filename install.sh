@@ -134,22 +134,27 @@ fi
 ENFORCED_FAILED=0
 if [ "$ENFORCED" = "1" ]; then
   enforced_hint="Enforced mode is NOT active. Run: $(enforced_sudo_cmd --enforced)"
-  # A custom managed dir is ours to write: let apply-policy report if it cannot.
-  if managed_writable || [ -n "${TEAM_OS_MANAGED_DIR:-}" ]; then
-    "$REPO_DIR/bin/apply-policy.sh" --enforced || ENFORCED_FAILED=1
+  # --check only reads, so an up-to-date file needs neither a write nor sudo.
+  if "$REPO_DIR/bin/apply-policy.sh" --enforced --check; then
+    ok "enforced rules already up to date in $MANAGED_FILE"
   else
-    say "Enforced mode writes $MANAGED_FILE, which needs admin rights. Running: $(enforced_sudo_cmd --enforced)"
-    if have sudo; then
-      sudo "$REPO_DIR/bin/apply-policy.sh" --enforced || ENFORCED_FAILED=1
+    # A custom managed dir is ours to write: let apply-policy report if it cannot.
+    if managed_writable || [ -n "${TEAM_OS_MANAGED_DIR:-}" ]; then
+      "$REPO_DIR/bin/apply-policy.sh" --enforced || ENFORCED_FAILED=1
     else
-      warn "sudo not found. Ask an admin to run: $(enforced_sudo_cmd --enforced)"
-      ENFORCED_FAILED=1
+      say "Enforced mode writes $MANAGED_FILE, which needs admin rights. Running: $(enforced_sudo_cmd --enforced)"
+      if have sudo; then
+        sudo "$REPO_DIR/bin/apply-policy.sh" --enforced || ENFORCED_FAILED=1
+      else
+        warn "sudo not found. Ask an admin to run: $(enforced_sudo_cmd --enforced)"
+        ENFORCED_FAILED=1
+      fi
     fi
-  fi
-  if [ "$ENFORCED_FAILED" = "1" ]; then
-    warn "$enforced_hint"
-  else
-    ok "enforced rules active in $MANAGED_FILE"
+    if [ "$ENFORCED_FAILED" = "1" ]; then
+      warn "$enforced_hint"
+    else
+      ok "enforced rules active in $MANAGED_FILE"
+    fi
   fi
 fi
 

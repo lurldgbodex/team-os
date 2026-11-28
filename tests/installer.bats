@@ -164,3 +164,60 @@ EOF
   [[ "$output" == *"sudo"* ]]
   [ -f "$f" ]
 }
+
+@test "install --enforced twice never calls sudo when the file is already current" {
+  [ "$(id -u)" -eq 0 ] && skip "root can write anywhere"
+  export TEAM_OS_MANAGED_DIR="$SANDBOX/managed"
+  f="$TEAM_OS_MANAGED_DIR/managed-settings.d/50-team-os.json"
+  "$WORK_REPO/install.sh" --yes --enforced >/dev/null
+  cp "$f" "$SANDBOX/first.json"
+  make_stub_sudo 1
+  chmod 555 "$TEAM_OS_MANAGED_DIR/managed-settings.d"
+  run "$WORK_REPO/install.sh" --yes --enforced
+  chmod 755 "$TEAM_OS_MANAGED_DIR/managed-settings.d"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"already up to date"* ]]
+  [ ! -e "$SANDBOX/sudo.log" ]
+  cmp "$SANDBOX/first.json" "$f"
+}
+
+# The default managed dir is the one place a test must never write. Skip when it could be
+# written by this user. Uninstall's sudo branch only runs when the Team OS file exists in
+# the real managed dir, which a test cannot create without root, so it is not tested here.
+skip_unless_default_dir_needs_admin() {
+  [ "$(id -u)" -eq 0 ] && skip "root can write the real managed dir"
+  unset TEAM_OS_MANAGED_DIR
+  (source "$WORK_REPO/bin/lib.sh" && managed_writable) && skip "default managed dir is writable"
+  return 0
+}
+
+# Put a stub sudo first on PATH. It logs one call per line and exits with $1.
+make_stub_sudo() {
+  mkdir -p "$SANDBOX/stub"
+  printf '#!/bin/sh\necho "$*" >> "%s"\nexit %s\n' "$SANDBOX/sudo.log" "$1" > "$SANDBOX/stub/sudo"
+  chmod +x "$SANDBOX/stub/sudo"
+  PATH="$SANDBOX/stub:$PATH"
+}
+
+@test "install --enforced asks sudo to run apply-policy for the default managed dir" {
+  skip_unless_default_dir_needs_admin
+  make_stub_sudo 0
+  run "$WORK_REPO/install.sh" --yes --enforced
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"admin rights"* ]]
+  [ "$(wc -l < "$SANDBOX/sudo.log")" -eq 1 ]
+  [ "$(cat "$SANDBOX/sudo.log")" = "$WORK_REPO/bin/apply-policy.sh --enforced" ]
+}
+
+@test "install --enforced reports enforced mode inactive when sudo fails but finishes the user install" {
+  skip_unless_default_dir_needs_admin
+  make_stub_sudo 1
+  run "$WORK_REPO/install.sh" --yes --enforced
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"NOT active"* ]]
+  [[ "$output" == *"sudo $WORK_REPO/bin/apply-policy.sh --enforced"* ]]
+  run jq -r '.statusLine.command' "$CLAUDE_HOME/settings.json"
+  [[ "$output" == *"statusline.sh" ]]
+  run jq -r '.permissions.deny | length' "$CLAUDE_HOME/settings.json"
+  [ "$output" -ge 1 ]
+}
