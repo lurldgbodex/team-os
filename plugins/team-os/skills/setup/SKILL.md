@@ -30,5 +30,6 @@ Then give the one-minute tour:
 - `/team-os:stats` shows how often the guard blocked something and how many of your PRs close an issue.
 - Dangerous actions (reading `.env`, force pushes, piped installers, `rm -rf ~`, `kubectl` on a prod context) are blocked with a reason.
 - `gh pr merge` asks for your confirmation first.
+- If Claude edits code and runs no test command afterwards, it is asked once to run the tests or say why not.
 - The status line shows model, context use and Team OS version.
 - To update, run `git pull` in the Team OS folder. Rules and the plugin refresh automatically.
