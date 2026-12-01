@@ -1,3 +1,5 @@
+# Tests that need a read-only or non-writable directory skip when run as root, so run
+# the suite as a normal user (as CI does) to keep the "no admin rights" coverage.
 # Shared setup for the bats tests.
 # Every test runs against a throwaway HOME so it never touches real settings.
 
