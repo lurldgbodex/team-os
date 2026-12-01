@@ -25,9 +25,9 @@
 # after ; & | ( or a backtick, after VAR=x and wrappers such as time or sudo)
 # on the command with heredoc bodies and quoted text removed, because a PR body
 # that mentions a test command is not a test run. Known limits: quoted script
-# paths with variables are not recognised, only the first 8000 characters are
-# checked (both cost an extra nudge), and a command the guard or the engineer
-# blocked still counts as a run (that misses a nudge).
+# paths with variables and bash -c "..." are not recognised, and only the first
+# 8000 characters are checked (these cost an extra nudge). A command the guard
+# or the engineer blocked still counts as a run (that misses a nudge).
 #
 # A repo can add its own command with a first line like this in CLAUDE.md
 # (else AGENTS.md) at the project root:   Test command: `make verify`
@@ -67,6 +67,8 @@ EOF
 # Stage 2, over the small records of all files: find the last code edit and
 # whether a test command follows it. Prints the edit id and true/false.
 read -r -d '' DECIDE <<'EOF'
+# A relative path counts as inside the project (Claude Code normally sends
+# absolute ones).
 def code($roots; $excl):
   (test("\\.(md|mdx|rst|adoc)$"; "i") | not)
   and (if startswith("/") then
@@ -74,11 +76,12 @@ def code($roots; $excl):
          and (. as $p | any($excl[]; . as $x | $p | startswith($x + "/")) | not)
        else true end);
 
-# Drop heredoc bodies and quoted text (they are data), but keep the rest of the
-# heredoc's first line, what a quoted $(...) would run and plain quoted words
-# such as paths, so out="$(bin/test.sh 2>&1)" still counts.
+# Drop heredoc bodies (up to the end if the closing word is missing) and quoted
+# text (they are data), but keep the rest of the heredoc's first line, what a
+# quoted $(...) would run and plain quoted words such as paths, so
+# out="$(bin/test.sh 2>&1)" still counts.
 def norm:
-  gsub("<<-?[ \\t]*[\"']?(?<w>[A-Za-z_][A-Za-z0-9_]*)[\"']?(?<r>[^\n]*)\n(?:[^\n]*\n)*?[ \\t]*\\k<w>(?=\n|$)"; .r)
+  gsub("(?<!<)<<-?[ \\t]*[\"']?(?<w>[A-Za-z_][A-Za-z0-9_]*)[\"']?(?<r>[^\n]*)\n(?:(?:[^\n]*\n)*?[ \\t]*\\k<w>(?=\n|$)|[\\s\\S]*)"; .r)
   | gsub("\\\\\n"; " ")
   | gsub("\"(?<d>(?:[^\"\\\\]|\\\\.)*)\"|'(?<s>[^']*)'";
       (.d // .s // "") as $q
@@ -92,6 +95,7 @@ def lit: explode
 
 def pos: "(?:^|[\n;&|(`])\\s*";
 def wrap: "(?:(?:[A-Za-z_][A-Za-z0-9_]*=[^\\s;&|()]*|if|then|else|while|until|do|!|time|env|sudo|exec|command|npx|bunx|nohup|timeout(?:\\s+-\\S+)*\\s+[0-9.]+[smhd]?)\\s+)*";
+def shell: "(?:(?:ba|z)?sh\\s+(?:-\\S+\\s+)*)?";
 def eow: "(?=\\s|$|[;&|)`])";
 def pth: "(?:[^\\s;&|()<>]*/)?";
 def rest: "(?:\\s[^;&|\n()]*?)?";
@@ -103,14 +107,14 @@ def test_pattern: pos + wrap + "(?:" + ([
   pth + "(?:mvn|mvnw)" + rest + "\\s(?:test|verify)",
   pth + "(?:gradle|gradlew)" + rest + "\\s(?:[A-Za-z0-9_-]*:)*(?:test|check)",
   "(?:(?:pnpm|yarn)(?:\\s+(?:exec|dlx))?\\s+)?" + pth + "(?:jest|vitest)",
-  "(?:(?:ba|z)?sh\\s+(?:-\\S+\\s+)*)?" + pth + "(?:test|tests|run-tests|run_tests)\\.sh"
+  shell + pth + "(?:test|tests|run-tests|run_tests)\\.sh"
 ] | join("|")) + ")" + eow;
 
 def runs_tests($rc):
   norm as $c
   | ($rc | norm) as $own   # empty when the repo command is only quoted text
   | ($c | test(test_pattern))
-    or (($own | test("\\S")) and ($c | test(pos + wrap + ($own | lit) + eow)));
+    or (($own | test("\\S")) and ($c | test(pos + wrap + shell + ($own | lit) + eow)));
 
 sort_by([.t, .f, .n]) | to_entries | map(.value + {j: .key}) as $ev
 | (reduce ($ev[] | select(.k == "x")) as $x ({}; .[$x.i] = true)) as $bad

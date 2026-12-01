@@ -149,6 +149,7 @@ counts() {
   rm "$PROJECT/CLAUDE.md"
   printf 'test command: `./ci/check`\n' > "$PROJECT/AGENTS.md"
   [ "$(counts './ci/check')" = yes ]
+  [ "$(counts 'bash -e ./ci/check --fast')" = yes ]
 }
 
 @test "without a Test command line the same command does not count" {
@@ -215,6 +216,10 @@ LIST
   [ "$(counts "gh pr create --body-file - $body")" = no ]
   [ "$(counts "cat > x.go $body"$'\ngo test ./...')" = yes ]
   [ "$(counts "cat > x.go && go test ./... $body")" = yes ]
+  # No closing word, for example because it is past the 8000 character cut.
+  [ "$(counts $'cat > x.go <<EOF\ngo test ./...\nmore')" = no ]
+  # A here-string is not a heredoc.
+  [ "$(counts $'cat <<< word\ngo test ./...')" = yes ]
 }
 
 @test "a test command on a later line counts" {
