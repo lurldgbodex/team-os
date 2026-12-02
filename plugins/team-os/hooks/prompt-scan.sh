@@ -12,7 +12,9 @@
 # of 12+ characters (not a variable, placeholder or one repeated character). The built-ins
 # run first; only when they find nothing and gitleaks is on PATH is it asked (any rule except
 # generic-api-key), on stdin with the report on stdout: nothing is written to disk and
-# nothing leaves the machine. A failing gitleaks is ignored.
+# nothing leaves the machine. A failing gitleaks is ignored. It runs from /, so a repo
+# .gitleaks.toml is not used; the user's own GITLEAKS_CONFIG is, and a relative one is resolved
+# against the session folder (the hook's working directory) before the cd.
 #
 # The message names only the KINDS found, never any part of the value. suppressOriginalPrompt
 # stops Claude Code from echoing the prompt (with the secret) in its block message.
@@ -96,7 +98,7 @@ def gmap: if test("^(github-pat|github-fine-grained-pat|github-oauth|github-app-
 
 main() {
   command -v jq >/dev/null 2>&1 || return 0
-  local input g r kinds
+  local input g r kinds cfg
   input="$(cat)"
   printf '%s' "$input" | jq -e 'type == "object" and (.prompt | type) == "string" and (.prompt | length) > 0
     and ((.prompt | test("\\[allow-secret\\]"; "i")) | not)' >/dev/null || return 0
@@ -106,10 +108,15 @@ main() {
   kinds="$(printf '%s' "$input" | jq -r --argjson r '[]' "$SCAN")" || return 0
   if [ -z "$kinds" ] && command -v gitleaks >/dev/null 2>&1; then
     # stdin is a pipe, the report goes to stdout ("-"), --redact keeps values out of it.
-    # It runs from / so a .gitleaks.toml in the project cannot silence it or block every prompt
-    # (the user's own GITLEAKS_CONFIG still applies).
+    # It runs from / so a .gitleaks.toml in the project cannot silence it or block every prompt.
+    # The user's own GITLEAKS_CONFIG still applies; a relative one is made absolute against this
+    # session folder first, because the cd would change what it points to.
+    cfg="${GITLEAKS_CONFIG:-}"
+    case $cfg in "" | /*) ;; *) cfg="$PWD/$cfg" ;; esac
     g="$(printf '%s' "$input" | jq -j '.prompt' |
-      (cd / && gitleaks stdin --no-banner --redact --report-format json --report-path - --exit-code 0 2>/dev/null))" || g=""
+      (cd / || exit 0
+       [ -z "$cfg" ] || export GITLEAKS_CONFIG="$cfg"
+       gitleaks stdin --no-banner --redact --report-format json --report-path - --exit-code 0 2>/dev/null))" || g=""
     # Reduce the report to a short list of rule ids through a pipe: a big report must never be
     # an argument (over ~128 KB exec fails and the whole scan would be skipped).
     r="$(printf '%s' "$g" | jq -c '[.[]? | .RuleID? | strings] | unique | .[:50]' 2>/dev/null)" || r="[]"

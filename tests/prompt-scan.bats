@@ -17,6 +17,7 @@ setup() {
 #!/usr/bin/env bash
 echo "$*" >> "$STUB_LOG"
 pwd >> "$STUB_PWD"
+echo "${GITLEAKS_CONFIG-unset}" >> "$STUB_CFG"
 cat > "$STUB_STDIN"
 case "${STUB_MODE:-json}" in
   json) cat "$STUB_JSON" ;;
@@ -26,7 +27,7 @@ esac
 STUB
   chmod +x "$W/stubs/gitleaks"
   P="$W/sys:$W/jqd"
-  export STUB_PWD="$W/gl.pwd" STUB_LOG="$W/gl.log" STUB_STDIN="$W/gl.stdin" STUB_JSON="$W/gl.json"
+  export STUB_PWD="$W/gl.pwd" STUB_CFG="$W/gl.cfg" STUB_LOG="$W/gl.log" STUB_STDIN="$W/gl.stdin" STUB_JSON="$W/gl.json"
   : > "$STUB_LOG"
 }
 teardown() { teardown_sandbox; }
@@ -385,9 +386,23 @@ timed() {
   local off pad gh
   gh="$(GH)"
   for off in 3860 3925 3968 3980 4030 4096 7900 7936 7950 8060; do
-    pad="$(rep ' ' "$off")"
+    pad="$(printf '%*s' "$off" '')"
     scan "${pad}${gh} end"; blocked || { echo "missed token at $off"; return 1; }
     scan "${pad}pass""word=$(PW) end"; blocked || { echo "missed password at $off"; return 1; }
     scan "${pad}$(KEY) end"; blocked || { echo "missed key at $off"; return 1; }
   done
+}
+
+@test "gitleaks: a relative GITLEAKS_CONFIG is resolved against the session folder, absolute and unset stay as they are" {
+  echo '[]' > "$STUB_JSON"
+  GITLEAKS_CONFIG="conf/gl.toml" PATHV="$W/stubs:$P" scan "plain text"
+  silent
+  [ "$(cat "$STUB_CFG")" = "$W/cwd/conf/gl.toml" ]
+  : > "$STUB_CFG"
+  GITLEAKS_CONFIG="/etc/gl.toml" PATHV="$W/stubs:$P" scan "plain text"
+  [ "$(cat "$STUB_CFG")" = "/etc/gl.toml" ]
+  : > "$STUB_CFG"
+  unset GITLEAKS_CONFIG
+  PATHV="$W/stubs:$P" scan "plain text"
+  [ "$(cat "$STUB_CFG")" = "unset" ]
 }
