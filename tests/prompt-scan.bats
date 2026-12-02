@@ -343,3 +343,15 @@ AWS() { printf 'AKIA%s%s' "$(rep Q 8)" "$(rep 4 8)"; }
   # no other rule skips it. Removing that rule makes this test fail.
   each_silent 'pass''word=your-pass''word-123'
 }
+
+@test "Slack refresh (xoxe) and app-level (xapp) tokens are blocked; placeholders pass" {
+  each_blocked \
+    "t $(printf 'xox%s-1-' e)$(rep a 12)$(rep 7 12) end" \
+    "t $(printf 'xapp-1-A%s-123456-' 01BC)$(rep a 6)$(rep 9 6) end" \
+    "t $(printf 'xox%s-%s-%s-%s' p "$(rep 1 12)" "$(rep 2 12)" "$(rep a 8)")"
+  [ "$(kinds)" = "a Slack token" ]
+  each_silent \
+    "xapp-your-app-token" \
+    "$(printf 'xox%s-1-' e)$(rep x 24)" \
+    "$(printf 'xapp-1-A%s-123456-' 01BC)$(rep z 12)"
+}

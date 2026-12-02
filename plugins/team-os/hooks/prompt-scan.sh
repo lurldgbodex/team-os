@@ -64,7 +64,8 @@ def gmap: if test("^(github-pat|github-fine-grained-pat|github-oauth|github-app-
 | [{k: "pk", t: "a private key", m: ($p | found("-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----"; "")) },
    {k: "aws", t: "an AWS access key id", m: ($p | any(match("(?<![A-Za-z0-9])(?:AKIA|ASIA)[A-Z0-9]{16}(?![A-Za-z0-9])"; "g").string; (endswith("EXAMPLE") or (.[4:] | same)) | not))},
    {k: "gh", t: "a GitHub token", m: ($p | any(match("(?<![A-Za-z0-9_])(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{82})(?![A-Za-z0-9_])"; "g").string; sub("^(?:gh[pousr]_|github_pat_)"; "") | same | not))},
-   {k: "slack", t: "a Slack token", m: ($p | found("xox[abposr]-[0-9]+-[A-Za-z0-9-]{8,}"; "g"))},
+   {k: "slack", t: "a Slack token", m: ($p | found("xox[abposr]-[0-9]+-[A-Za-z0-9-]{8,}"; "g")
+       or any(match("xoxe-[0-9]+-([A-Za-z0-9_-]{20,})"; "g"), match("xapp-[0-9]+-[A-Z0-9]+-[0-9]+-([A-Za-z0-9]{10,})"; "g") | .captures[0].string; same | not))},
    {k: "hook", t: "a Slack webhook URL", m: ($p | any(match("https://hooks\\.slack\\.com/services/T([A-Z0-9]+)/B([A-Z0-9]+)/([A-Za-z0-9]+)"; "g").captures | map(.string);
        ((.[0] | test("^0+$")) and (.[1] | test("^0+$"))) or (.[2] | same) | not))},
    {k: "pw", t: "a password or secret", m: ($p | literal("(?:password|passwd|secret)[A-Za-z0-9_]*[ \\t]*=[ \\t]*[\"\u0027]?([^\\s\"\u0027]{12,})")
