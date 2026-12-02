@@ -73,8 +73,10 @@ main() {
   kinds="$(printf '%s' "$input" | jq -r --argjson r '[]' "$SCAN")" || return 0
   if [ -z "$kinds" ] && command -v gitleaks >/dev/null 2>&1; then
     # stdin is a pipe, the report goes to stdout ("-"), --redact keeps values out of it.
+    # It runs from / so a .gitleaks.toml in the project cannot silence it or block every prompt
+    # (the user's own GITLEAKS_CONFIG still applies).
     g="$(printf '%s' "$input" | jq -j '.prompt' |
-      gitleaks stdin --no-banner --redact --report-format json --report-path - --exit-code 0 2>/dev/null)" || g=""
+      (cd / && gitleaks stdin --no-banner --redact --report-format json --report-path - --exit-code 0 2>/dev/null))" || g=""
     # Reduce the report to a short list of rule ids through a pipe: a big report must never be
     # an argument (over ~128 KB exec fails and the whole scan would be skipped).
     r="$(printf '%s' "$g" | jq -c '[.[]? | .RuleID? | strings] | unique | .[:50]' 2>/dev/null)" || r="[]"

@@ -16,6 +16,7 @@ setup() {
   cat > "$W/stubs/gitleaks" <<'STUB'
 #!/usr/bin/env bash
 echo "$*" >> "$STUB_LOG"
+pwd >> "$STUB_PWD"
 cat > "$STUB_STDIN"
 case "${STUB_MODE:-json}" in
   json) cat "$STUB_JSON" ;;
@@ -25,7 +26,7 @@ esac
 STUB
   chmod +x "$W/stubs/gitleaks"
   P="$W/sys:$W/jqd"
-  export STUB_LOG="$W/gl.log" STUB_STDIN="$W/gl.stdin" STUB_JSON="$W/gl.json"
+  export STUB_PWD="$W/gl.pwd" STUB_LOG="$W/gl.log" STUB_STDIN="$W/gl.stdin" STUB_JSON="$W/gl.json"
   : > "$STUB_LOG"
 }
 teardown() { teardown_sandbox; }
@@ -171,6 +172,14 @@ AWS() { printf 'AKIA%s' "$(rep Q 16)"; }
   echo '[{"RuleID":"Bad Rule!/..'"$(rep x 60)"'"}]' > "$STUB_JSON"
   PATHV="$W/stubs:$P" scan "text"
   [ "$(kinds)" = "a secret matching gitleaks rule badrule$(rep x 33)" ]
+}
+
+@test "gitleaks: runs from the root directory, so a repo .gitleaks.toml is not used" {
+  echo '[]' > "$STUB_JSON"
+  printf 'title = "x"\n' > "$W/cwd/.gitleaks.toml"
+  PATHV="$W/stubs:$P" scan "plain text"
+  silent
+  [ "$(cat "$STUB_PWD")" = "/" ]
 }
 
 @test "gitleaks: garbage output or exit 1 is ignored" {
