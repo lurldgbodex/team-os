@@ -3,7 +3,8 @@
 #
 # Claude Code sends JSON on stdin after a SUCCESSFUL Edit or Write:
 #   { "tool_name", "cwd", "tool_input": { "file_path": "/abs/x.go", ... }, ... }
-# We print nothing, or ONE JSON message (see report()), and ALWAYS exit 0.
+# We print nothing, or ONE JSON message when the formatter fails (see report()),
+# and ALWAYS exit 0.
 # Anything unexpected fails open and silent: formatting must never get in the
 # way of an edit. The edit itself is never undone, even if the formatter fails.
 #
@@ -20,9 +21,9 @@
 # Opt out with an empty .team-os-no-format file at the repo root, or a line
 # like this in CLAUDE.md (else AGENTS.md) at the root:   Format on edit: off
 #
-# Why we tell Claude: Claude Code reports a file as current after an edit, so
-# if the formatter changed it, Claude's next Edit would fail with "String to
-# replace not found". The message asks it to read the file again first.
+# A successful format is silent: Claude Code itself tells Claude that a
+# PostToolUse hook modified the file and to read it before editing that region
+# again (seen in a real session, Claude Code 2.1.333).
 
 set -u
 exec 2>/dev/null   # fail open without noise (the formatter's stderr is captured explicitly)
@@ -72,7 +73,7 @@ has_prettier_config() {
 
 main() {
   command -v jq >/dev/null 2>&1 || return 0
-  local input f cwd fdir top rel dir name v before after rc msg reread
+  local input f cwd fdir top rel dir name v rc msg
   input="$(cat)"
   printf '%s' "$input" | jq -e 'type == "object" and (.tool_name == "Edit" or .tool_name == "Write")' >/dev/null || return 0
   f="$(printf '%s' "$input" | jq -r '(.tool_input.file_path? | strings) // empty')"
@@ -108,23 +109,15 @@ main() {
 
   OUT="$(mktemp "${TMPDIR:-/tmp}/team-os-format.XXXXXX")" || return 0
   trap 'rm -f "$OUT"' EXIT
-  before="$(cksum <"$f")"
   (cd "$dir" && "${cmd[@]}") </dev/null >"$OUT" 2>&1
   rc=$?
-  after="$(cksum <"$f" 2>/dev/null)"
-  rel="${fdir#"$top"}/$(basename "$f")"; rel="${rel#/}"
-  reread="Read it again before editing it further, because your copy of it is now out of date."
+  [ "$rc" -ne 0 ] || return 0
 
-  if [ "$rc" -ne 0 ]; then
-    msg="$name could not format $rel (exit $rc). The edit was kept. Output: $(head -n 5 "$OUT" | head -c 600)"
-    # Mark a cut: more than 5 lines or 600 bytes.
-    if [ "$(wc -l <"$OUT")" -gt 5 ] || [ "$(wc -c <"$OUT")" -gt 600 ]; then msg="$msg [truncated]"; fi
-    msg="$msg (This is often a syntax error in the file.)"
-    [ "$before" = "$after" ] || msg="$msg $reread"
-    report "$msg"
-  elif [ "$before" != "$after" ]; then
-    report "$name reformatted $rel after your edit. $reread"
-  fi
+  rel="${fdir#"$top"}/$(basename "$f")"; rel="${rel#/}"
+  msg="$name could not format $rel (exit $rc). The edit was kept. Output: $(head -n 5 "$OUT" | head -c 600)"
+  # Mark a cut: more than 5 lines or 600 bytes.
+  if [ "$(wc -l <"$OUT")" -gt 5 ] || [ "$(wc -c <"$OUT")" -gt 600 ]; then msg="$msg [truncated]"; fi
+  report "$msg (This is often a syntax error in the file.)"
 }
 
 main

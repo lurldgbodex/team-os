@@ -11,12 +11,12 @@ setup() {
   LOG="$W/calls.log"; : > "$LOG"
   mkdir -p "$W/sys" "$W/jqd" "$W/stubs"
   local t p
-  for t in bash env git grep tr head wc cat dirname basename mktemp rm cksum; do
+  for t in bash env git grep tr head wc cat dirname basename mktemp rm; do
     p="$(command -v "$t")" && ln -s "$p" "$W/sys/$t"
   done
   ln -s "$(command -v jq)" "$W/jqd/jq"
   # A stub logs "name|pwd|args", then does what STUB_MODE says: change (append to the
-  # last argument), keep, or fail (print STUB_MSG, exit STUB_RC).
+  # last argument) or fail (print STUB_MSG, exit STUB_RC).
   for t in gofmt dart prettier; do
     cat > "$W/stubs/$t" <<'STUB'
 #!/usr/bin/env bash
@@ -24,7 +24,6 @@ echo "${0##*/}|$(pwd -P)|$*" >> "$STUB_LOG"
 for last; do :; done
 case "${STUB_MODE:-keep}" in
   change) echo formatted >> "$last" ;;
-  failchange) echo formatted >> "$last"; printf '%s\n' "$STUB_MSG" >&2; exit "$STUB_RC" ;;
   fail) printf '%s\n' "$STUB_MSG" >&2; exit "$STUB_RC" ;;
 esac
 STUB
@@ -51,29 +50,22 @@ edit() {
 calls() { wc -l < "$LOG" | tr -d ' '; }
 silent() { [ "$status" -eq 0 ] && [ -z "$output" ] && [ "$(calls)" -eq 0 ]; }
 ctx() { printf '%s' "$output" | jq -r '.hookSpecificOutput | select(.hookEventName == "PostToolUse") | .additionalContext'; }
-REREAD="Read it again before editing it further, because your copy of it is now out of date."
+# ran: exit 0, no output (Claude Code itself reports a changed file), one call.
+ran() { [ "$status" -eq 0 ] && [ -z "$output" ] && [ "$(calls)" -eq 1 ]; }
 
-@test "go: formats the edited file only and tells Claude to read it again" {
+@test "go: formats the edited file only, and success is silent" {
   mk go.mod pkg/a.go pkg/b.go
   edit "$R/pkg/a.go"
-  [ "$status" -eq 0 ]
-  [ "$(calls)" -eq 1 ]
+  ran
   [ "$(cat "$LOG")" = "gofmt|$R/pkg|-w $R/pkg/a.go" ]
-  [ "${#lines[@]}" -eq 1 ]
-  [ "$(ctx)" = "Team OS format: gofmt reformatted pkg/a.go after your edit. $REREAD" ]
-}
-
-@test "go: a formatter that changes nothing is silent but did run" {
-  mk go.mod a.go
-  STUB_MODE=keep edit "$R/a.go"
-  [ "$status" -eq 0 ] && [ -z "$output" ] && [ "$(calls)" -eq 1 ]
+  [ "$(tail -n 1 "$R/pkg/a.go")" = formatted ] && [ "$(cat "$R/pkg/b.go")" = x ]
 }
 
 @test "dart: runs dart format on the file" {
   mk pubspec.yaml lib/a.dart
   edit "$R/lib/a.dart"
+  ran
   [ "$(cat "$LOG")" = "dart|$R/lib|format $R/lib/a.dart" ]
-  [[ "$(ctx)" == "Team OS format: dart format reformatted lib/a.dart after your edit."* ]]
 }
 
 @test "no formatter runs when the marker is missing" {
@@ -107,8 +99,8 @@ REREAD="Read it again before editing it further, because your copy of it is now 
   mk packages/app/src/a.ts .prettierrc
   local_prettier packages/app
   edit "$R/packages/app/src/a.ts"
+  ran
   [ "$(cat "$LOG")" = "prettier|$R/packages/app|--write --ignore-unknown $R/packages/app/src/a.ts" ]
-  [ "$(ctx)" = "Team OS format: prettier reformatted packages/app/src/a.ts after your edit. $REREAD" ]
 }
 
 @test "prettier: each config file name counts" {
@@ -145,9 +137,9 @@ REREAD="Read it again before editing it further, because your copy of it is now 
 
 @test "nested module: go.mod in a subdirectory is found from a deeper file" {
   mk svc/go.mod svc/internal/x/a.go
-  edit "$R/svc/internal/x/a.go"
+  STUB_MODE=fail STUB_RC=2 STUB_MSG=bad edit "$R/svc/internal/x/a.go"
   [ "$(calls)" -eq 1 ]
-  [ "$(ctx)" = "Team OS format: gofmt reformatted svc/internal/x/a.go after your edit. $REREAD" ]
+  [[ "$(ctx)" == "Team OS format: gofmt could not format svc/internal/x/a.go (exit 2)."* ]]
 }
 
 @test "markers above the repo root are ignored" {
@@ -191,12 +183,6 @@ REREAD="Read it again before editing it further, because your copy of it is now 
   [ "$(ctx)" = "Team OS format: gofmt could not format a.go (exit 2). The edit was kept. Output: a.go:3:1: expected declaration (This is often a syntax error in the file.)" ]
 }
 
-@test "failure: a file changed anyway gets the re-read sentence" {
-  mk go.mod a.go
-  STUB_MODE=failchange STUB_RC=1 STUB_MSG=oops edit "$R/a.go"
-  [[ "$(ctx)" == *"(exit 1)"*"$REREAD" ]]
-}
-
 @test "failure: long output is cut to 5 lines and 600 characters" {
   local i msg=""
   mk go.mod a.go
@@ -223,9 +209,9 @@ REREAD="Read it again before editing it further, because your copy of it is now 
 
 @test "a path with spaces works" {
   mk "go.mod" "my dir/a b.go"
-  edit "$R/my dir/a b.go"
+  STUB_MODE=fail STUB_RC=2 STUB_MSG=bad edit "$R/my dir/a b.go"
   [ "$(cat "$LOG")" = "gofmt|$R/my dir|-w $R/my dir/a b.go" ]
-  [ "$(ctx)" = "Team OS format: gofmt reformatted my dir/a b.go after your edit. $REREAD" ]
+  [[ "$(ctx)" == "Team OS format: gofmt could not format my dir/a b.go (exit 2)."* ]]
 }
 
 @test "silent for a file outside git, a missing file or a directory" {
