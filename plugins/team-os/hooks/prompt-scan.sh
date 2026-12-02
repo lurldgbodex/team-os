@@ -10,8 +10,8 @@
 # Built-in patterns (high confidence only): a private key header, an AWS access key id,
 # a GitHub token, a Slack token (xox*, xoxe, xapp) or webhook URL, and password=/secret= (also
 # aws_secret_access_key=...) with a literal value of 12+ characters. Skipped as code or
-# placeholder: $VAR, ${...}, $(...), calls, identifier chains with no letter-digit mixing
-# (a.b, a[0]), <...>, {{...}}, %(...)s, one repeated character, paths of 2+ segments, placeholder
+# placeholder: $VAR, ${...}, $(...), calls (digits in names and $o->m( ok; an unclosed Ab1(xyz is not), identifier chains with no letter-digit mixing
+# (a.b, a[0]; a.B1c and db[name] still block), <...>, {{...}}, %(...)s, one repeated character, paths of 2+ segments, placeholder
 # words (in a value with no digit, or at its start) and values of only letters, - _ and . (so a
 # generated password like kXq-PmZr-TvBn-WcYd is missed). A JWT shape is always blocked. The prompt
 # is scanned in overlapping 4096 character windows, so time is linear in its size. The built-ins
