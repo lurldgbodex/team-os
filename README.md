@@ -21,6 +21,7 @@ One install gives every engineer the same Claude Code toolkit: shared subagents,
 | Hook | guard | Blocks force pushes, piped installers, `.env` reads, local deploys, prod DB access, recursive `rm` of `/` or home, `kubectl`/`helm` on prod contexts. Each block is logged locally to `~/.claude/team-os/audit.jsonl` (no command text) |
 | Hook | stop check | Asks Claude once to run the tests, or say why not, when it edited code and ran no test command afterwards. Add ``Test command: `make verify` `` to a repo's `CLAUDE.md` or `AGENTS.md` if its test command is not a built-in one (for example `pytest`) |
 | Hook | format | Runs the repo's own formatter on each file Claude edits: `gofmt` (with `go.mod`), `dart format` (with `pubspec.yaml`) or the repo's local Prettier (with a Prettier config). Never blocks an edit. Opt out with a `.team-os-no-format` file or ``Format on edit: off`` in the repo's `CLAUDE.md` or `AGENTS.md` |
+| Hook | prompt scan | Blocks a prompt that contains a pasted secret (a private key header, an AWS key id, a `ghp_` style GitHub token, a Slack token or webhook URL, or `password=` with a literal value) before it reaches Claude. Uses `gitleaks` too when installed. Add `[allow-secret]` to the prompt for a false alarm |
 | Status line | | Model · context % · optional 5h/7d usage · version. Yellow at 70%, red at 90% |
 | Policy | `plugins/team-os/policy/` | One small file per rule, merged into your own Claude settings, reversible |
 | Knowledge | `plugins/team-os/knowledge/` | Shared facts, `index.md` first |
