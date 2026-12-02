@@ -123,8 +123,9 @@ main() {
 
   rel="${fdir#"$top"}/$(basename "$f")"; rel="${rel#/}"
   msg="$name could not format $rel (exit $rc). The edit was kept. Output: $(head -n 5 "$OUT" | head -c 600)"
-  # Mark a cut: more than 5 lines or 600 bytes.
-  if [ "$(wc -l <"$OUT")" -gt 5 ] || [ "$(wc -c <"$OUT")" -gt 600 ]; then msg="$msg [truncated]"; fi
+  # Mark a cut: more than 5 lines or 600 bytes. awk counts a last line that has
+  # no newline (wc -l would not).
+  if [ "$(head -n 6 "$OUT" | awk 'END { print NR }')" -gt 5 ] || [ "$(wc -c <"$OUT")" -gt 600 ]; then msg="$msg [truncated]"; fi
   report "$msg (This is often a syntax error in the file.)"
 }
 

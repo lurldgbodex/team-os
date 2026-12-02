@@ -11,12 +11,13 @@ setup() {
   LOG="$W/calls.log"; : > "$LOG"
   mkdir -p "$W/sys" "$W/jqd" "$W/stubs"
   local t p
-  for t in bash env git grep tr sed head wc cat dirname basename mktemp rm; do
+  for t in bash env git grep tr sed awk head wc cat dirname basename mktemp rm; do
     p="$(command -v "$t")" && ln -s "$p" "$W/sys/$t"
   done
   ln -s "$(command -v jq)" "$W/jqd/jq"
   # A stub logs "name|pwd|args", then does what STUB_MODE says: change (append to the
-  # last argument) or fail (print STUB_MSG, exit STUB_RC).
+  # last argument), fail (print STUB_MSG, exit STUB_RC) or failraw (the same, with no
+  # newline after the message).
   for t in gofmt dart prettier; do
     cat > "$W/stubs/$t" <<'STUB'
 #!/usr/bin/env bash
@@ -25,6 +26,7 @@ for last; do :; done
 case "${STUB_MODE:-keep}" in
   change) echo formatted >> "$last" ;;
   fail) printf '%s\n' "$STUB_MSG" >&2; exit "$STUB_RC" ;;
+  failraw) printf '%s' "$STUB_MSG" >&2; exit "$STUB_RC" ;;
 esac
 STUB
     chmod +x "$W/stubs/$t"
@@ -191,6 +193,11 @@ ran() { [ "$status" -eq 0 ] && [ -z "$output" ] && [ "$(calls)" -eq 1 ]; }
   [[ "$(ctx)" == *line5* && "$(ctx)" != *line6* && "$(ctx)" == *"[truncated]"* ]]
   STUB_MODE=fail STUB_RC=2 STUB_MSG="$(head -c 3000 /dev/zero | tr '\0' z)" edit "$R/a.go"
   [ "${#output}" -lt 1000 ] && [[ "$(ctx)" == *"[truncated]"* ]]
+  # A last line without a newline still counts as a line.
+  STUB_MODE=failraw STUB_RC=2 STUB_MSG=$'line1\nline2\nline3\nline4\nline5\nline6' edit "$R/a.go"
+  [[ "$(ctx)" == *line5* && "$(ctx)" != *line6* && "$(ctx)" == *"[truncated]"* ]]
+  STUB_MODE=failraw STUB_RC=2 STUB_MSG=$'line1\nline2\nline3\nline4\nline5' edit "$R/a.go"
+  [[ "$(ctx)" == *line5* && "$(ctx)" != *"[truncated]"* ]]
 }
 
 @test "the Write tool works, other tools are ignored" {
