@@ -259,20 +259,6 @@ AWS() { printf 'AKIA%s%s' "$(rep Q 8)" "$(rep 4 8)"; }
   [ -z "$(ls -A "$W/cwd")" ]
 }
 
-@test "a 1 MB prompt with a token at the end is blocked quickly" {
-  local chunk big
-  chunk="The quick brown fox jumps over the lazy dog, password reset secret; line of a log. "
-  big="$chunk"
-  while [ "${#big}" -lt 100000 ]; do big="$big$big"; done
-  big="$(for _ in 1 2 3 4 5 6 7 8 9 10; do printf '%s' "$big"; done) $(GH)"
-  [ "${#big}" -gt 1000000 ]
-  local t0=$SECONDS
-  scan "$big"
-  blocked
-  echo "elapsed: $((SECONDS - t0))s" >&3
-  [ $((SECONDS - t0)) -le 5 ]
-}
-
 @test "a key name with a suffix after secret or password is matched (aws secret access key)" {
   each_blocked \
     "aws_sec""ret_access_key=$(SK)" \
@@ -354,4 +340,54 @@ AWS() { printf 'AKIA%s%s' "$(rep Q 8)" "$(rep 4 8)"; }
     "xapp-your-app-token" \
     "$(printf 'xox%s-1-' e)$(rep x 24)" \
     "$(printf 'xapp-1-A%s-123456-' 01BC)$(rep z 12)"
+}
+
+# timed FILE: run the hook on the prompt in FILE and fail when the hook alone takes over 5 s.
+timed() {
+  jq -nc --rawfile p "$1" '{hook_event_name:"UserPromptSubmit", prompt:$p}' > "$W/in.json"
+  local t0=$SECONDS
+  cd "$W/cwd" && run env PATH="$P" "$HOOK" < "$W/in.json"
+  echo "elapsed: $((SECONDS - t0))s" >&3
+  [ $((SECONDS - t0)) -le 5 ]
+}
+
+@test "a 1 MB prompt with a token at the end is blocked quickly" {
+  local chunk big
+  chunk="The quick brown fox jumps over the lazy dog, password reset secret; line of a log. "
+  big="$chunk"
+  while [ "${#big}" -lt 100000 ]; do big="$big$big"; done
+  big="$(for _ in 1 2 3 4 5 6 7 8 9 10; do printf '%s' "$big"; done) $(GH)"
+  [ "${#big}" -gt 1000000 ]
+  printf '%s' "$big" > "$W/big.txt"
+  timed "$W/big.txt"
+  blocked
+}
+
+@test "many matches do not make the scan slow: 20000 assignments, literal or not, finish in 5 s" {
+  local v
+  for v in 'pass''word=aaaaaaaaaaaa1 ' 'pass''word=aaaaaaaaaaaaaaaa ' 'pass''word=your-pass''word-123 '; do
+    yes "$v" | head -n 20000 | tr -d '\n' > "$W/many.txt"
+    [ "$(wc -c < "$W/many.txt")" -gt 400000 ]
+    timed "$W/many.txt"
+    case "$v" in *1" ") blocked ;; *) silent ;; esac
+  done
+  # 20000 different values, none literal
+  awk 'BEGIN { for (i = 0; i < 20000; i++) printf "pass""word=your-pass-%d-x ", i }' > "$W/many.txt"
+  timed "$W/many.txt"
+  silent
+  # a literal token after the decoys is still found
+  printf ' %s' "$(GH)" >> "$W/many.txt"
+  timed "$W/many.txt"
+  blocked
+}
+
+@test "a token or assignment at a scan window boundary is still found" {
+  local off pad gh
+  gh="$(GH)"
+  for off in 3860 3925 3968 3980 4030 4096 7900 7936 7950 8060; do
+    pad="$(rep ' ' "$off")"
+    scan "${pad}${gh} end"; blocked || { echo "missed token at $off"; return 1; }
+    scan "${pad}pass""word=$(PW) end"; blocked || { echo "missed password at $off"; return 1; }
+    scan "${pad}$(KEY) end"; blocked || { echo "missed key at $off"; return 1; }
+  done
 }

@@ -32,25 +32,41 @@ block() {
 # Reads the hook input on stdin, $r = a JSON array of gitleaks rule ids (may be empty); prints the kinds as a
 # sentence, or nothing. All matching is here, in one program: each regex is linear.
 SCAN='
+# Regex matching in jq takes time quadratic in the number of matches in one string, so the prompt
+# is scanned in windows of 4096 characters that overlap by 128 (longer than any token or key we
+# look for): time is linear in the prompt size, whatever the number of matches.
+def chunks: explode as $e | [range(0; ([($e | length) - 128, 1] | max); 3968) as $i | $e[$i:$i + 4096] | implode];
+def win(f): any(.[]; f);
+# A plain substring search is far cheaper than a regex over the whole prompt, so each pattern runs
+# only when its literal anchor is in the prompt: an ordinary long prompt costs almost nothing.
+def has($a): . as $s | any($a[]; . as $x | $s | contains($x));
 def found($re; $f): any(match($re; $f); true);
 def same: test("^(.)\\1*$");   # one repeated character: a documentation placeholder
 # password=value and "password": value; the value must look literal. Not literal: a variable,
 # call or env lookup, an identifier chain (a.b or a[0]), a path, a placeholder word, or a plain
 # word with no digit and no symbol (an identifier, not a password). A JWT shape is always literal.
-def elem: "(?:\\.(?:[A-Za-z_]+|[0-9]+)|\\[(?:\"[^\"]*\"|\u0027[^\u0027]*\u0027|[0-9]+)\\])";
-def chain: test("^[A-Za-z_]+(?:" + elem + ")+$") or test("^[A-Za-z_]+(?:" + elem + ")*\\[$");
-def literal($re): any(match($re; "gi") | .captures[0].string | sub("[;,)]+$"; "");
-  test("^eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.") or
-  ((test("^\\$(?:[A-Za-z_][A-Za-z0-9_]*$|\\{|\\()")   # $VAR ${...} $(...)
-   or test("^[A-Za-z_]+(?:\\.[A-Za-z_]+)*\\(")         # a call: foo.bar(
-   or test("^<[^>]*>?$")                                # <placeholder>
-   or test("^\\{\\{|^%\\(")                              # {{ template }} and %(name)s
-   or test("^(.)\\1*$")                                 # a mask: one repeated character
-   or chain
-   or test("^(?:~|\\.)?/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+$")   # a path of 2+ segments
-   or (test("your|example|placeholder|redacted|changeme"; "i") and (test("[0-9]") | not))
-   or test("^(?:your|example|placeholder|redacted|changeme)(?:[-_.]|$)"; "i")
-   or test("^[A-Za-z_.-]*$")) | not));
+# A regex call costs 130 us for the skip rules, so the distinct values are judged 100 at a time:
+# lower-cased, one per line, and ONE multi-line regex run counts the lines the skip rules accept
+# (a value holds no whitespace, so a line is one value). A JWT shape is always literal.
+def words: "your|example|placeholder|redacted|changeme";
+def elem: "(?:\\.(?:[a-z_]+|[0-9]+)|\\[[0-9]+\\])";                 # .name  .0  [0]
+def skip: [
+    "\\$(?:[a-z_][a-z0-9_]*$|\\{|\\()",                       # $VAR ${...} $(...)
+    "[a-z_]+(?:\\.[a-z_]+)*\\(",                              # a call: foo.bar(
+    "<[^>\n]*>?$",                                            # <placeholder>
+    "\\{\\{|%\\(",                                           # {{ template }} and %(name)s
+    "(.)\\1*$",                                               # a mask: one repeated character
+    "[a-z_]+" + elem + "+$",                                   # a.b  a[0].c
+    "[a-z_]+" + elem + "*\\[$",                               # a.b[  (the value stops at a quote)
+    "(?:~|\\.)?/[a-z0-9_.-]+(?:/[a-z0-9_.-]+)+$",             # a path of 2+ segments
+    "[^0-9\n]*(?:" + words + ")[^0-9\n]*$",                  # a placeholder word and no digit
+    "(?:" + words + ")(?:[-_.]|$)",                            # or a value that starts with one
+    "[a-z_.-]*$"                                               # letters only: an identifier
+  ] | "(?m)^(?:" + join("|") + ").*$";
+def vals($re): [.[] | match($re; "gi") | .captures[0].string | sub("[;,)]+$"; "")];
+def literal($res): [$res[] as $re | vals($re)[]] | unique
+  | any(.[]; test("^eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\."))
+    or any([range(0; length; 100) as $i | .[$i:$i + 100]][]; length as $n | (map(ascii_downcase) | join("\n") | [match(skip; "g")] | length) < $n);
 def joined: if length < 2 then join("")
   elif length == 2 then join(" and ")
   else (.[:-1] | join(", ")) + " and " + .[-1] end;
@@ -60,16 +76,16 @@ def gmap: if test("^(github-pat|github-fine-grained-pat|github-oauth|github-app-
   elif . == "slack-webhook-url" then "hook"
   elif startswith("slack-") then "slack"
   else null end;
-.prompt as $p
-| [{k: "pk", t: "a private key", m: ($p | found("-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----"; "")) },
-   {k: "aws", t: "an AWS access key id", m: ($p | any(match("(?<![A-Za-z0-9])(?:AKIA|ASIA)[A-Z0-9]{16}(?![A-Za-z0-9])"; "g").string; (endswith("EXAMPLE") or (.[4:] | same)) | not))},
-   {k: "gh", t: "a GitHub token", m: ($p | any(match("(?<![A-Za-z0-9_])(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{82})(?![A-Za-z0-9_])"; "g").string; sub("^(?:gh[pousr]_|github_pat_)"; "") | same | not))},
-   {k: "slack", t: "a Slack token", m: ($p | found("xox[abposr]-[0-9]+-[A-Za-z0-9-]{8,}"; "g")
-       or any(match("xoxe-[0-9]+-([A-Za-z0-9_-]{20,})"; "g"), match("xapp-[0-9]+-[A-Z0-9]+-[0-9]+-([A-Za-z0-9]{10,})"; "g") | .captures[0].string; same | not))},
-   {k: "hook", t: "a Slack webhook URL", m: ($p | any(match("https://hooks\\.slack\\.com/services/T([A-Z0-9]+)/B([A-Z0-9]+)/([A-Za-z0-9]+)"; "g").captures | map(.string);
-       ((.[0] | test("^0+$")) and (.[1] | test("^0+$"))) or (.[2] | same) | not))},
-   {k: "pw", t: "a password or secret", m: ($p | literal("(?:password|passwd|secret)[A-Za-z0-9_]*[ \\t]*=[ \\t]*[\"\u0027]?([^\\s\"\u0027]{12,})")
-       or literal("[\"\u0027][A-Za-z0-9_.-]*(?:password|passwd|secret)[A-Za-z0-9_]*[\"\u0027][ \\t]*:[ \\t]*[\"\u0027]?([^\\s\"\u0027]{12,})"))}] as $canon
+.prompt as $p | ($p | chunks) as $c
+| [{k: "pk", t: "a private key", m: ($p | has(["PRIVATE KEY"]) and ($c | win(found("-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----"; ""))))},
+   {k: "aws", t: "an AWS access key id", m: ($p | has(["AKIA", "ASIA"]) and ($c | win(any(match("(?<![A-Za-z0-9])(?:AKIA|ASIA)[A-Z0-9]{16}(?![A-Za-z0-9])"; "g").string; (endswith("EXAMPLE") or (.[4:] | same)) | not))))},
+   {k: "gh", t: "a GitHub token", m: ($p | has(["ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_"]) and ($c | win(any(match("(?<![A-Za-z0-9_])(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{82})(?![A-Za-z0-9_])"; "g").string; sub("^(?:gh[pousr]_|github_pat_)"; "") | same | not))))},
+   {k: "slack", t: "a Slack token", m: ($p | has(["xox", "xapp-"]) and ($c | win(found("xox[abposr]-[0-9]+-[A-Za-z0-9-]{8,}"; "g")
+       or any(match("xoxe-[0-9]+-([A-Za-z0-9_-]{20,})"; "g"), match("xapp-[0-9]+-[A-Z0-9]+-[0-9]+-([A-Za-z0-9]{10,})"; "g") | .captures[0].string; same | not))))},
+   {k: "hook", t: "a Slack webhook URL", m: ($p | has(["hooks.slack.com"]) and ($c | win(any(match("https://hooks\\.slack\\.com/services/T([A-Z0-9]+)/B([A-Z0-9]+)/([A-Za-z0-9]+)"; "g").captures | map(.string);
+       ((.[0] | test("^0+$")) and (.[1] | test("^0+$"))) or (.[2] | same) | not))))},
+   {k: "pw", t: "a password or secret", m: ($p | test("password|passwd|secret"; "i") and ($c | literal(["(?:password|passwd|secret)[A-Za-z0-9_]*[ \\t]*=[ \\t]*[\"\u0027]?([^\\s\"\u0027]{12,})",
+       "[\"\u0027][A-Za-z0-9_.-]*(?:password|passwd|secret)[A-Za-z0-9_]*[\"\u0027][ \\t]*:[ \\t]*[\"\u0027]?([^\\s\"\u0027]{12,})"])))}] as $canon
 | [$r[] | strings | ascii_downcase | gsub("[^a-z0-9-]"; "") | .[:40] | select(. != "")] as $rules
 | ([$rules[] | gmap | strings]) as $mapped
 | [$canon[] | select(.m or (.k as $k | $mapped | index($k) != null)) | .t] as $builtin
