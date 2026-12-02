@@ -47,8 +47,9 @@ def literal($re): any(match($re; "gi") | .captures[0].string | sub("[;,)]+$"; ""
    or test("^\\{\\{|^%\\(")                              # {{ template }} and %(name)s
    or test("^(.)\\1*$")                                 # a mask: one repeated character
    or chain
-   or test("^(?:/|\\./|~/)")
-   or test("your|example|placeholder|redacted|changeme"; "i")
+   or test("^(?:~|\\.)?/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+$")   # a path of 2+ segments
+   or (test("your|example|placeholder|redacted|changeme"; "i") and (test("[0-9]") | not))
+   or test("^(?:your|example|placeholder|redacted|changeme)(?:[-_.]|$)"; "i")
    or test("^[A-Za-z_.-]*$")) | not));
 def joined: if length < 2 then join("")
   elif length == 2 then join(" and ")

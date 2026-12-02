@@ -324,3 +324,22 @@ AWS() { printf 'AKIA%s%s' "$(rep Q 8)" "$(rep 4 8)"; }
   # A $ plus a plain identifier cannot be told from a shell variable, so it passes.
   each_silent 'pass''word=$Ab1xyzQwerty99'
 }
+
+@test "placeholder words and paths: only a word at the start or in a value with no digit, only a real path" {
+  each_blocked \
+    'pass''word=MyYourPass2024' \
+    'sec''ret=Kd83yourPq92xZ' \
+    'pass''word=Example2024!x' \
+    "sec""ret=/$(rep a 8)/K7M$(rep 4 5)+bPx$(rep Q 6)" \
+    'sec''ret=/aB3dE5gH7jK9mN1pQ'
+  each_silent \
+    'SEC''RET=your-secret-here-please' \
+    'api_sec''ret=EXAMPLE_SECRET_VALUE' \
+    'pass''word=changeme-long-value' \
+    'DB_PASS''WORD=/run/secrets/db_password' \
+    'pass''word=~/secrets/db.txt' \
+    'pass''word=./config/dev.pw'
+  # The one sample only the placeholder-word rule lets through: it has a digit, so
+  # no other rule skips it. Removing that rule makes this test fail.
+  each_silent 'pass''word=your-pass''word-123'
+}
