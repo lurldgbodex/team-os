@@ -43,10 +43,10 @@ silent() { [ "$status" -eq 0 ] && [ -z "$output" ]; }
 reason() { printf '%s' "$output" | jq -r .reason; }
 kinds() { reason | sed -e 's/^Team OS prompt scan: this prompt looks like it contains //' -e 's/, so it was not sent.*//'; }
 
-GH() { printf 'ghp_%s' "$(rep A 36)"; }
+GH() { printf 'ghp_%s%s' "$(rep a 18)" "$(rep 7 18)"; }
 KEY() { printf -- '-----BEGIN RSA PRIV%s KEY-----' ATE; }
 PW() { printf 'Abcd1234Efgh5678'; }
-AWS() { printf 'AKIA%s' "$(rep Q 16)"; }
+AWS() { printf 'AKIA%s%s' "$(rep Q 8)" "$(rep 4 8)"; }
 
 @test "AC1: a GitHub token is blocked and named" {
   scan "please debug this: $(GH) thanks"
@@ -61,11 +61,11 @@ AWS() { printf 'AKIA%s' "$(rep Q 16)"; }
 }
 
 @test "each pattern kind is named" {
-  scan "x $(printf 'AKIA%s' "$(rep Z 16)") y";                     [ "$(kinds)" = "an AWS access key id" ]
-  scan "x $(printf 'ASIA%s' "$(rep 7 16)") y";                     [ "$(kinds)" = "an AWS access key id" ]
-  scan "x github_pat_$(rep a 82) y";                               [ "$(kinds)" = "a GitHub token" ]
-  scan "x $(printf 'xoxb-%s' "$(rep 1 12)")";                      [ "$(kinds)" = "a Slack token" ]
-  scan "x https://hooks.slack.com/services/T$(rep A 8)/B$(rep B 8)/$(rep c 24)"; [ "$(kinds)" = "a Slack webhook URL" ]
+  scan "x $(printf 'AKIA%s%s' "$(rep Z 8)" "$(rep 3 8)") y";                     [ "$(kinds)" = "an AWS access key id" ]
+  scan "x $(printf 'ASIA%s%s' "$(rep 7 8)" "$(rep K 8)") y";                     [ "$(kinds)" = "an AWS access key id" ]
+  scan "x github_pat_$(rep a 41)$(rep 3 41) y";                               [ "$(kinds)" = "a GitHub token" ]
+  scan "x $(printf 'xoxb-%s-%s-%s' "$(rep 1 12)" "$(rep 2 12)" "$(rep a 8)")";                      [ "$(kinds)" = "a Slack token" ]
+  scan "x https://hooks.slack.com/services/T$(rep A 8)/B$(rep B 8)/$(rep a 12)$(rep 5 12)"; [ "$(kinds)" = "a Slack webhook URL" ]
   scan "-----BEGIN OPENSSH PRIV$(printf ATE) KEY-----";            [ "$(kinds)" = "a private key" ]
   scan "-----BEGIN PGP PRIV$(printf ATE) KEY BLOCK-----";          [ "$(kinds)" = "a private key" ]
   scan "DB_PASSWORD = $(PW)";                                [ "$(kinds)" = "a password or secret" ]
@@ -84,7 +84,7 @@ AWS() { printf 'AKIA%s' "$(rep Q 16)"; }
 
 @test "AC2: the output never holds the value or any 8 character piece of it" {
   local v i s
-  local vals=("$(GH)" "github_pat_$(rep b 82)" "$(AWS)" "xoxb-$(rep 9 12)" "$(PW)-pw")
+  local vals=("$(GH)" "github_pat_$(rep b 41)$(rep 4 41)" "$(AWS)" "xoxb-$(rep 9 12)-$(rep 8 12)-$(rep c 8)" "$(PW)-pw")
   for v in "${vals[@]}"; do
     case "$v" in *-pw) s="password=$v" ;; *) s="here $v end" ;; esac
     scan "$s"
@@ -161,6 +161,19 @@ AWS() { printf 'AKIA%s' "$(rep Q 16)"; }
     'export SECRET="Zx9-Qw8-Er7-Ty6"'
   )
   for p in "${bad[@]}"; do scan "$p"; blocked || { echo "passed: $p"; return 1; }; done
+}
+
+@test "documentation placeholders for tokens pass" {
+  local p
+  local ok=(
+    "xoxb-your-bot-token-here"
+    "ghp_$(rep x 36)"
+    "github_pat_$(rep x 82)"
+    "AKIA$(rep X 16)"
+    "https://hooks.slack.com/services/T$(rep 0 8)/B$(rep 0 8)/$(rep X 24)"
+    "https://hooks.slack.com/services/T$(rep A 8)/B$(rep B 8)/$(rep X 24)"
+  )
+  for p in "${ok[@]}"; do scan "$p"; silent || { echo "blocked: $p"; return 1; }; done
 }
 
 @test "AC4: no jq, bad input, non-string and empty prompt are silent" {

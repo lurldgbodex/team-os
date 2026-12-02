@@ -33,6 +33,7 @@ block() {
 # sentence, or nothing. All matching is here, in one program: each regex is linear.
 SCAN='
 def found($re; $f): any(match($re; $f); true);
+def same: test("^(.)\\1*$");   # one repeated character: a documentation placeholder
 # password=value and "password": value; the value must look literal. Not literal: a variable,
 # call or env lookup, an identifier chain (a.b or a[0]), a path, a placeholder word, or a plain
 # word with no digit and no symbol (an identifier, not a password).
@@ -53,10 +54,11 @@ def gmap: if test("^(github-pat|github-fine-grained-pat|github-oauth|github-app-
   else null end;
 .prompt as $p
 | [{k: "pk", t: "a private key", m: ($p | found("-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----"; "")) },
-   {k: "aws", t: "an AWS access key id", m: ($p | any(match("(?<![A-Za-z0-9])(?:AKIA|ASIA)[A-Z0-9]{16}(?![A-Za-z0-9])"; "g").string; endswith("EXAMPLE") | not))},
-   {k: "gh", t: "a GitHub token", m: ($p | found("(?<![A-Za-z0-9_])(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{82})(?![A-Za-z0-9_])"; "g"))},
-   {k: "slack", t: "a Slack token", m: ($p | found("xox[abposr]-[A-Za-z0-9-]{10,}"; "g"))},
-   {k: "hook", t: "a Slack webhook URL", m: ($p | found("https://hooks\\.slack\\.com/services/T[A-Z0-9]+/B[A-Z0-9]+/[A-Za-z0-9]+"; "g"))},
+   {k: "aws", t: "an AWS access key id", m: ($p | any(match("(?<![A-Za-z0-9])(?:AKIA|ASIA)[A-Z0-9]{16}(?![A-Za-z0-9])"; "g").string; (endswith("EXAMPLE") or (.[4:] | same)) | not))},
+   {k: "gh", t: "a GitHub token", m: ($p | any(match("(?<![A-Za-z0-9_])(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{82})(?![A-Za-z0-9_])"; "g").string; sub("^(?:gh[pousr]_|github_pat_)"; "") | same | not))},
+   {k: "slack", t: "a Slack token", m: ($p | found("xox[abposr]-[0-9]+-[A-Za-z0-9-]{8,}"; "g"))},
+   {k: "hook", t: "a Slack webhook URL", m: ($p | any(match("https://hooks\\.slack\\.com/services/T([A-Z0-9]+)/B([A-Z0-9]+)/([A-Za-z0-9]+)"; "g").captures | map(.string);
+       ((.[0] | test("^0+$")) and (.[1] | test("^0+$"))) or (.[2] | same) | not))},
    {k: "pw", t: "a password or secret", m: ($p | literal("(?:password|passwd|secret)[ \\t]*=[ \\t]*[\"\u0027]?([^\\s\"\u0027]{12,})")
        or literal("[\"\u0027][A-Za-z0-9_.-]*(?:password|passwd|secret)[\"\u0027][ \\t]*:[ \\t]*[\"\u0027]?([^\\s\"\u0027]{12,})"))}] as $canon
 | [$r[] | strings | ascii_downcase | gsub("[^a-z0-9-]"; "") | .[:40] | select(. != "")] as $rules
