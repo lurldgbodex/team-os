@@ -11,7 +11,7 @@ setup() {
   LOG="$W/calls.log"; : > "$LOG"
   mkdir -p "$W/sys" "$W/jqd" "$W/stubs"
   local t p
-  for t in bash env git grep tr head wc cat dirname basename mktemp rm; do
+  for t in bash env git grep tr sed head wc cat dirname basename mktemp rm; do
     p="$(command -v "$t")" && ln -s "$p" "$W/sys/$t"
   done
   ln -s "$(command -v jq)" "$W/jqd/jq"
@@ -231,13 +231,18 @@ ran() { [ "$status" -eq 0 ] && [ -z "$output" ] && [ "$(calls)" -eq 1 ]; }
   [ "$(cat "$W/outside/o.go")" = x ]
 }
 
-@test "opt-out: off may be followed by a comment or punctuation, but not more letters" {
+@test "opt-out: off may be followed by a comment, punctuation or ordinary words, but not more letters" {
   mk go.mod a.go
   local l
-  for l in 'Format on edit: off # noisy diffs' 'Format on edit: off.' 'Format on edit: `off` (see #12)'; do
+  for l in 'Format on edit: off # noisy diffs' 'Format on edit: off.' 'Format on edit: `off` (see #12)' \
+    'Format on edit: off because noisy' 'Format on edit: off for now' 'Format on edit: `off` for now' \
+    '**Format on edit:** off for now' $'Format on edit: off\r'; do
     printf '%s\n' "$l" > "$R/CLAUDE.md"; edit "$R/a.go"; silent || { echo "not off: $l"; return 1; }
   done
-  printf 'Format on edit: offline\n' > "$R/CLAUDE.md"; edit "$R/a.go"; [ "$(calls)" -eq 1 ]
+  for l in 'Format on edit: offline' 'Format on edit: offset' 'Format on edit: on'; do
+    : > "$LOG"
+    printf '%s\n' "$l" > "$R/CLAUDE.md"; edit "$R/a.go"; [ "$(calls)" -eq 1 ] || { echo "not formatted: $l"; return 1; }
+  done
 }
 
 @test "the temp file is removed, after success and after a failure" {

@@ -36,13 +36,15 @@ report() {
 # A realpath-style alias, as in stop-check.sh: the physical path of a directory.
 physical() { (cd "$1" && pwd -P); }
 
-# The value of the first "Format on edit:" line of file $1, lower-cased and
-# without blanks (fails if there is none). The label is case-insensitive; a
-# list marker, ** bold and `backticks` around the value are fine.
+# The value of the first "Format on edit:" line of file $1, lower-cased, without
+# * or backticks, a trailing CR and leading blanks, but with the spaces inside
+# kept so the caller can tell the first word (fails if there is none). The label
+# is case-insensitive; a list marker, ** bold and `backticks` around the value
+# are fine.
 format_value() {
   local line
   line="$(grep -i -m1 -E '^[[:space:]]*([-*+][[:space:]]+)?(\*\*)?format on edit(\*\*)?:' "$1")" || return 1
-  printf '%s' "${line#*:}" | tr -d '*` \t\r' | tr '[:upper:]' '[:lower:]'
+  printf '%s' "${line#*:}" | tr -d '*`\r' | sed 's/^[[:space:]]*//' | tr '[:upper:]' '[:lower:]'
 }
 
 # Print the nearest directory, from $1 up to the root $2 inclusive, where the
@@ -91,9 +93,10 @@ main() {
   [ ! -e "$top/.team-os-no-format" ] || return 0
   for name in CLAUDE.md AGENTS.md; do
     [ -f "$top/$name" ] && v="$(format_value "$top/$name")" || continue
-    # "off" may be followed by a comment or punctuation ("off # noisy"), not by
-    # more letters ("offline").
-    case "$v" in off | off[!a-z0-9]*) return 0 ;; esac
+    # The first word must be exactly "off": it may be followed by a space, a
+    # comment or punctuation ("off for now", "off # noisy"), not by more
+    # letters, digits or "_" ("offline").
+    case "$v" in off | off[!a-z0-9_]*) return 0 ;; esac
     break   # the first file with the line decides
   done
 
