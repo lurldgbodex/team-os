@@ -238,6 +238,26 @@ ran() { [ "$status" -eq 0 ] && [ -z "$output" ] && [ "$(calls)" -eq 1 ]; }
   [ "$(cat "$W/outside/o.go")" = x ]
 }
 
+@test "a repo reached through a symlinked folder is formatted, with a path relative to its real root" {
+  mkdir -p "$W/real/r2" "$W/gitstub"; git -C "$W/real/r2" init -q
+  echo x > "$W/real/r2/go.mod"; echo x > "$W/real/r2/a.go"
+  ln -s "$W/real" "$W/link"
+  # Real git prints the physical root here, so a wrapper stands in for a git that
+  # prints the root through the symlink (the macOS /tmp, /var case); the hook must
+  # resolve it itself.
+  cat > "$W/gitstub/git" <<STUB
+#!/usr/bin/env bash
+case "\$*" in *--show-toplevel*) printf '%s\n' "$W/link/r2" ;; *) exec "$(command -v git)" "\$@" ;; esac
+STUB
+  chmod +x "$W/gitstub/git"
+  PATHV="$W/stubs:$W/gitstub:$W/sys:$W/jqd" edit "$W/link/r2/a.go"
+  ran
+  [ "$(cat "$LOG")" = "gofmt|$W/real/r2|-w $W/link/r2/a.go" ]
+  : > "$LOG"
+  PATHV="$W/stubs:$W/gitstub:$W/sys:$W/jqd" STUB_MODE=fail STUB_RC=2 STUB_MSG=bad edit "$W/link/r2/a.go"
+  [[ "$(ctx)" == "Team OS format: gofmt could not format a.go (exit 2)."* ]]
+}
+
 @test "opt-out: off may be followed by a comment, punctuation or ordinary words, but not more letters" {
   mk go.mod a.go
   local l
