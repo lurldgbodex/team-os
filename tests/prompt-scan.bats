@@ -193,6 +193,19 @@ AWS() { printf 'AKIA%s%s' "$(rep Q 8)" "$(rep 4 8)"; }
   scan "x $(AWS) y";         blocked
 }
 
+@test "every GitHub token prefix is blocked; passwd, PASSWORD and SECRET assignments too" {
+  local x body
+  body="$(rep aB3dE5 6)"
+  [ "${#body}" -eq 36 ]
+  for x in p o u s r; do
+    scan "x gh${x}_$body y"; blocked || { echo "passed: gh${x}_"; return 1; }
+    [ "$(kinds)" = "a GitHub token" ]
+  done
+  scan "pass""wd=$(PW)";    blocked
+  scan "PASS""WORD=$(PW)";  blocked
+  scan "SEC""RET=$(PW)";    blocked
+}
+
 # scan_raw JSON: run the hook on the given raw JSON text (for escapes jq would not write).
 scan_raw() {
   printf '%s' "$1" > "$W/in.json"
