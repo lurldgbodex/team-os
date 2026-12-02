@@ -59,8 +59,8 @@ def gmap: if test("^(github-pat|github-fine-grained-pat|github-oauth|github-app-
    {k: "slack", t: "a Slack token", m: ($p | found("xox[abposr]-[0-9]+-[A-Za-z0-9-]{8,}"; "g"))},
    {k: "hook", t: "a Slack webhook URL", m: ($p | any(match("https://hooks\\.slack\\.com/services/T([A-Z0-9]+)/B([A-Z0-9]+)/([A-Za-z0-9]+)"; "g").captures | map(.string);
        ((.[0] | test("^0+$")) and (.[1] | test("^0+$"))) or (.[2] | same) | not))},
-   {k: "pw", t: "a password or secret", m: ($p | literal("(?:password|passwd|secret)[ \\t]*=[ \\t]*[\"\u0027]?([^\\s\"\u0027]{12,})")
-       or literal("[\"\u0027][A-Za-z0-9_.-]*(?:password|passwd|secret)[\"\u0027][ \\t]*:[ \\t]*[\"\u0027]?([^\\s\"\u0027]{12,})"))}] as $canon
+   {k: "pw", t: "a password or secret", m: ($p | literal("(?:password|passwd|secret)[A-Za-z0-9_]*[ \\t]*=[ \\t]*[\"\u0027]?([^\\s\"\u0027]{12,})")
+       or literal("[\"\u0027][A-Za-z0-9_.-]*(?:password|passwd|secret)[A-Za-z0-9_]*[\"\u0027][ \\t]*:[ \\t]*[\"\u0027]?([^\\s\"\u0027]{12,})"))}] as $canon
 | [$r[] | strings | ascii_downcase | gsub("[^a-z0-9-]"; "") | .[:40] | select(. != "")] as $rules
 | ([$rules[] | gmap | strings]) as $mapped
 | [$canon[] | select(.m or (.k as $k | $mapped | index($k) != null)) | .t] as $builtin

@@ -46,6 +46,10 @@ kinds() { reason | sed -e 's/^Team OS prompt scan: this prompt looks like it con
 GH() { printf 'ghp_%s%s' "$(rep a 18)" "$(rep 7 18)"; }
 KEY() { printf -- '-----BEGIN RSA PRIV%s KEY-----' ATE; }
 PW() { printf 'Abcd1234Efgh5678'; }
+SK() { printf '%s/%s+%s' "$(rep a 12)" "$(rep 7 12)" "$(rep Q 12)"; }
+# each of these helpers runs the hook on every sample; it names the failing one
+each_blocked() { local p; for p in "$@"; do scan "$p"; blocked || { echo "passed: $p"; return 1; }; done; }
+each_silent() { local p; for p in "$@"; do scan "$p"; silent || { echo "blocked: $p"; return 1; }; done; }
 AWS() { printf 'AKIA%s%s' "$(rep Q 8)" "$(rep 4 8)"; }
 
 @test "AC1: a GitHub token is blocked and named" {
@@ -267,4 +271,16 @@ AWS() { printf 'AKIA%s%s' "$(rep Q 8)" "$(rep 4 8)"; }
   blocked
   echo "elapsed: $((SECONDS - t0))s" >&3
   [ $((SECONDS - t0)) -le 5 ]
+}
+
+@test "a key name with a suffix after secret or password is matched (aws secret access key)" {
+  each_blocked \
+    "aws_sec""ret_access_key=$(SK)" \
+    "AWS_SEC""RET_ACCESS_KEY = $(SK)" \
+    "\"aws_sec""ret_access_key\": \"$(SK)\"" \
+    "db_pass""word_value=$(PW)"
+  each_silent \
+    'sec''ret_name=my_database_creds' \
+    'pass''word_hash = user.pass''word_hash' \
+    'the secret_access_key is stored elsewhere, see the wiki page'
 }
