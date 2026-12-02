@@ -156,28 +156,26 @@ AWS() { printf 'AKIA%s' "$(rep Q 16)"; }
   silent
 }
 
-@test "gitleaks: built-in kinds come first and a mapped rule is not duplicated" {
-  echo '[{"RuleID":"stripe-access-token"},{"RuleID":"github-pat"},{"RuleID":"aws-access-token"},{"RuleID":"slack-bot-token"}]' > "$STUB_JSON"
+@test "gitleaks: not called when a built-in matches; only built-in kinds are named" {
+  echo '[{"RuleID":"stripe-access-token"}]' > "$STUB_JSON"
   PATHV="$W/stubs:$P" scan "$(GH)"
+  blocked
+  [ "$(kinds)" = "a GitHub token" ]
+  [ ! -s "$STUB_LOG" ]
+}
+
+@test "gitleaks: a mapped rule for a kind the built-ins missed gives the built-in kind name" {
+  echo '[{"RuleID":"github-pat"},{"RuleID":"aws-access-token"},{"RuleID":"slack-bot-token"},{"RuleID":"stripe-access-token"}]' > "$STUB_JSON"
+  PATHV="$W/stubs:$P" scan "just text"
   [ "$(kinds)" = "an AWS access key id, a GitHub token, a Slack token and a secret matching gitleaks rule stripe-access-token" ]
   echo '[{"RuleID":"Bad Rule!/..'"$(rep x 60)"'"}]' > "$STUB_JSON"
   PATHV="$W/stubs:$P" scan "text"
   [ "$(kinds)" = "a secret matching gitleaks rule badrule$(rep x 33)" ]
 }
 
-@test "gitleaks: output over 300 KB does not disable the built-in scan" {
-  jq -nc '[range(0;1500) | {RuleID:"generic-api-key", Match:("m" * 250)}]' > "$STUB_JSON"
-  [ "$(wc -c < "$STUB_JSON")" -gt 300000 ]
-  PATHV="$W/stubs:$P" scan "x $(GH) y"
-  blocked
-  [ "$(kinds)" = "a GitHub token" ]
-}
-
-@test "gitleaks: garbage output or exit 1 still gives the built-in result" {
-  STUB_MODE=garbage PATHV="$W/stubs:$P" scan "$(GH)"
-  blocked; [ "$(kinds)" = "a GitHub token" ]
-  STUB_MODE=fail PATHV="$W/stubs:$P" scan "$(GH)"
-  blocked; [ "$(kinds)" = "a GitHub token" ]
+@test "gitleaks: garbage output or exit 1 is ignored" {
+  STUB_MODE=garbage PATHV="$W/stubs:$P" scan "plain"
+  silent
   STUB_MODE=fail PATHV="$W/stubs:$P" scan "plain"
   silent
 }

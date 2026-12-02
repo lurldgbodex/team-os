@@ -9,10 +9,10 @@
 #
 # Built-in patterns (high confidence only): a private key header, an AWS access key id,
 # a GitHub token, a Slack token or webhook URL, and password=/secret= with a literal value
-# of 12+ characters (not a variable, placeholder or one repeated character). When gitleaks
-# is on PATH its findings are added (any rule except generic-api-key), run on stdin with
-# the report on stdout: nothing is written to disk and nothing leaves the machine.
-# A failing gitleaks is ignored.
+# of 12+ characters (not a variable, placeholder or one repeated character). The built-ins
+# run first; only when they find nothing and gitleaks is on PATH is it asked (any rule except
+# generic-api-key), on stdin with the report on stdout: nothing is written to disk and
+# nothing leaves the machine. A failing gitleaks is ignored.
 #
 # The message names only the KINDS found, never any part of the value. suppressOriginalPrompt
 # stops Claude Code from echoing the prompt (with the secret) in its block message.
@@ -68,17 +68,19 @@ main() {
   printf '%s' "$input" | jq -e 'type == "object" and (.prompt | type) == "string" and (.prompt | length) > 0
     and ((.prompt | test("\\[allow-secret\\]"; "i")) | not)' >/dev/null || return 0
 
-  g=""
-  if command -v gitleaks >/dev/null 2>&1; then
+  # Built-ins first: they are fast and always run. gitleaks is only asked when they found
+  # nothing, so a slow gitleaks (and the hook timeout) can never let a built-in match through.
+  kinds="$(printf '%s' "$input" | jq -r --argjson r '[]' "$SCAN")" || return 0
+  if [ -z "$kinds" ] && command -v gitleaks >/dev/null 2>&1; then
     # stdin is a pipe, the report goes to stdout ("-"), --redact keeps values out of it.
     g="$(printf '%s' "$input" | jq -j '.prompt' |
       gitleaks stdin --no-banner --redact --report-format json --report-path - --exit-code 0 2>/dev/null)" || g=""
+    # Reduce the report to a short list of rule ids through a pipe: a big report must never be
+    # an argument (over ~128 KB exec fails and the whole scan would be skipped).
+    r="$(printf '%s' "$g" | jq -c '[.[]? | .RuleID? | strings] | unique | .[:50]' 2>/dev/null)" || r="[]"
+    [ -n "$r" ] || r="[]"
+    kinds="$(printf '%s' "$input" | jq -r --argjson r "$r" "$SCAN")" || return 0
   fi
-  # Reduce the report to a short list of rule ids through a pipe: a big report must never be
-  # an argument (over ~128 KB exec fails and the whole scan would be skipped).
-  r="$(printf '%s' "$g" | jq -c '[.[]? | .RuleID? | strings] | unique | .[:50]' 2>/dev/null)" || r="[]"
-  [ -n "$r" ] || r="[]"
-  kinds="$(printf '%s' "$input" | jq -r --argjson r "$r" "$SCAN")" || return 0
   [ -n "$kinds" ] || return 0
   block "$kinds"
 }
