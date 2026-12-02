@@ -29,7 +29,7 @@ block() {
     hookSpecificOutput: {hookEventName: "UserPromptSubmit", suppressOriginalPrompt: true}}'
 }
 
-# Reads the hook input on stdin, $g = gitleaks output (may be empty); prints the kinds as a
+# Reads the hook input on stdin, $r = a JSON array of gitleaks rule ids (may be empty); prints the kinds as a
 # sentence, or nothing. All matching is here, in one program: each regex is linear.
 SCAN='
 def found($re; $f): any(match($re; $f); true);
@@ -53,9 +53,7 @@ def gmap: if test("^(github-pat|github-fine-grained-pat|github-oauth|github-app-
    {k: "hook", t: "a Slack webhook URL", m: ($p | found("https://hooks\\.slack\\.com/services/T[A-Z0-9]+/B[A-Z0-9]+/[A-Za-z0-9]+"; "g"))},
    {k: "pw", t: "a password or secret", m: ($p | literal("(?:password|passwd|secret)[ \\t]*=[ \\t]*[\"\u0027]?([^\\s\"\u0027]{12,})")
        or literal("[\"\u0027][A-Za-z0-9_.-]*(?:password|passwd|secret)[\"\u0027][ \\t]*:[ \\t]*[\"\u0027]?([^\\s\"\u0027]{12,})"))}] as $canon
-| ([[$g | fromjson] | .[0]?] | .[0] // []) as $f
-| [if ($f | type) == "array" then $f[] | objects | .RuleID? | strings
-     | ascii_downcase | gsub("[^a-z0-9-]"; "") | .[:40] | select(. != "") else empty end] as $rules
+| [$r[] | strings | ascii_downcase | gsub("[^a-z0-9-]"; "") | .[:40] | select(. != "")] as $rules
 | ([$rules[] | gmap | strings]) as $mapped
 | [$canon[] | select(.m or (.k as $k | $mapped | index($k) != null)) | .t] as $builtin
 | [$rules[] | select(gmap == null and . != "generic-api-key")]
@@ -65,7 +63,7 @@ def gmap: if test("^(github-pat|github-fine-grained-pat|github-oauth|github-app-
 
 main() {
   command -v jq >/dev/null 2>&1 || return 0
-  local input g kinds
+  local input g r kinds
   input="$(cat)"
   printf '%s' "$input" | jq -e 'type == "object" and (.prompt | type) == "string" and (.prompt | length) > 0
     and ((.prompt | test("\\[allow-secret\\]"; "i")) | not)' >/dev/null || return 0
@@ -76,9 +74,11 @@ main() {
     g="$(printf '%s' "$input" | jq -j '.prompt' |
       gitleaks stdin --no-banner --redact --report-format json --report-path - --exit-code 0 2>/dev/null)" || g=""
   fi
-  # jq 1.6 treats an unparsable $g as an error inside the program, so check it here.
-  printf '%s' "$g" | jq -e . >/dev/null 2>&1 || g="[]"
-  kinds="$(printf '%s' "$input" | jq -r --arg g "$g" "$SCAN")" || return 0
+  # Reduce the report to a short list of rule ids through a pipe: a big report must never be
+  # an argument (over ~128 KB exec fails and the whole scan would be skipped).
+  r="$(printf '%s' "$g" | jq -c '[.[]? | .RuleID? | strings] | unique | .[:50]' 2>/dev/null)" || r="[]"
+  [ -n "$r" ] || r="[]"
+  kinds="$(printf '%s' "$input" | jq -r --argjson r "$r" "$SCAN")" || return 0
   [ -n "$kinds" ] || return 0
   block "$kinds"
 }

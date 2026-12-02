@@ -165,6 +165,14 @@ AWS() { printf 'AKIA%s' "$(rep Q 16)"; }
   [ "$(kinds)" = "a secret matching gitleaks rule badrule$(rep x 33)" ]
 }
 
+@test "gitleaks: output over 300 KB does not disable the built-in scan" {
+  jq -nc '[range(0;1500) | {RuleID:"generic-api-key", Match:("m" * 250)}]' > "$STUB_JSON"
+  [ "$(wc -c < "$STUB_JSON")" -gt 300000 ]
+  PATHV="$W/stubs:$P" scan "x $(GH) y"
+  blocked
+  [ "$(kinds)" = "a GitHub token" ]
+}
+
 @test "gitleaks: garbage output or exit 1 still gives the built-in result" {
   STUB_MODE=garbage PATHV="$W/stubs:$P" scan "$(GH)"
   blocked; [ "$(kinds)" = "a GitHub token" ]
