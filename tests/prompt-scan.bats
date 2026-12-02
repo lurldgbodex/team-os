@@ -1,0 +1,199 @@
+#!/usr/bin/env bats
+# Prompt scan hook: blocks a prompt that holds a pasted secret. Every fake secret is built
+# at run time, so no literal token is ever in this file. PATH is private, so a real
+# gitleaks on the developer machine is never run; the stub one logs what it gets.
+
+load test_helper
+
+setup() {
+  setup_sandbox
+  HOOK="$REPO_ROOT/plugins/team-os/hooks/prompt-scan.sh"
+  W="$(cd "$SANDBOX" && pwd -P)"
+  mkdir -p "$W/sys" "$W/jqd" "$W/stubs" "$W/cwd"
+  local t p
+  for t in bash env cat; do p="$(command -v "$t")" && ln -s "$p" "$W/sys/$t"; done
+  ln -s "$(command -v jq)" "$W/jqd/jq"
+  cat > "$W/stubs/gitleaks" <<'STUB'
+#!/usr/bin/env bash
+echo "$*" >> "$STUB_LOG"
+cat > "$STUB_STDIN"
+case "${STUB_MODE:-json}" in
+  json) cat "$STUB_JSON" ;;
+  garbage) echo "not json {" ;;
+  fail) echo '[{"RuleID":"stripe-access-token"}]'; exit 1 ;;
+esac
+STUB
+  chmod +x "$W/stubs/gitleaks"
+  P="$W/sys:$W/jqd"
+  export STUB_LOG="$W/gl.log" STUB_STDIN="$W/gl.stdin" STUB_JSON="$W/gl.json"
+  : > "$STUB_LOG"
+}
+teardown() { teardown_sandbox; }
+
+rep() { local s="" i; for ((i = 0; i < $2; i++)); do s="$s$1"; done; printf '%s' "$s"; }
+# scan TEXT: run the hook on a prompt.
+scan() {
+  printf '%s' "$1" > "$W/prompt.txt"
+  jq -nc --rawfile p "$W/prompt.txt" '{hook_event_name:"UserPromptSubmit", prompt:$p}' > "$W/in.json"
+  cd "$W/cwd" && run env PATH="${PATHV:-$P}" "$HOOK" < "$W/in.json"
+}
+blocked() { [ "$status" -eq 0 ] && printf '%s' "$output" | jq -e '.decision == "block" and .hookSpecificOutput.suppressOriginalPrompt == true' >/dev/null; }
+silent() { [ "$status" -eq 0 ] && [ -z "$output" ]; }
+reason() { printf '%s' "$output" | jq -r .reason; }
+kinds() { reason | sed -e 's/^Team OS prompt scan: this prompt looks like it contains //' -e 's/, so it was not sent.*//'; }
+
+GH() { printf 'ghp_%s' "$(rep A 36)"; }
+KEY() { printf -- '-----BEGIN RSA PRIV%s KEY-----' ATE; }
+PW() { printf 'Abcd1234Efgh5678'; }
+AWS() { printf 'AKIA%s' "$(rep Q 16)"; }
+
+@test "AC1: a GitHub token is blocked and named" {
+  scan "please debug this: $(GH) thanks"
+  blocked
+  [ "$(kinds)" = "a GitHub token" ]
+}
+
+@test "AC1: a private key header is blocked, also in the middle of text and with CRLF" {
+  scan "$(printf 'line one\r\nsome text %s\r\nMIIE\r\nmore' "$(KEY)")"
+  blocked
+  [ "$(kinds)" = "a private key" ]
+}
+
+@test "each pattern kind is named" {
+  scan "x $(printf 'AKIA%s' "$(rep Z 16)") y";                     [ "$(kinds)" = "an AWS access key id" ]
+  scan "x $(printf 'ASIA%s' "$(rep 7 16)") y";                     [ "$(kinds)" = "an AWS access key id" ]
+  scan "x github_pat_$(rep a 82) y";                               [ "$(kinds)" = "a GitHub token" ]
+  scan "x $(printf 'xoxb-%s' "$(rep 1 12)")";                      [ "$(kinds)" = "a Slack token" ]
+  scan "x https://hooks.slack.com/services/T$(rep A 8)/B$(rep B 8)/$(rep c 24)"; [ "$(kinds)" = "a Slack webhook URL" ]
+  scan "-----BEGIN OPENSSH PRIV$(printf ATE) KEY-----";            [ "$(kinds)" = "a private key" ]
+  scan "-----BEGIN PGP PRIV$(printf ATE) KEY BLOCK-----";          [ "$(kinds)" = "a private key" ]
+  scan "DB_PASSWORD = $(PW)";                                [ "$(kinds)" = "a password or secret" ]
+  scan "client_secret=\"$(PW)\"";                            [ "$(kinds)" = "a password or secret" ]
+  scan "{\"password\": \"$(PW)\"}";                          [ "$(kinds)" = "a password or secret" ]
+  scan "{'secret' :'$(PW)'}";                                [ "$(kinds)" = "a password or secret" ]
+}
+
+@test "several kinds: de-duplicated, stable order" {
+  scan "$(GH) $(KEY) $(GH) password=$(PW) $(AWS)"
+  blocked
+  [ "$(kinds)" = "a private key, an AWS access key id, a GitHub token and a password or secret" ]
+  scan "$(AWS) $(GH)"
+  [ "$(kinds)" = "an AWS access key id and a GitHub token" ]
+}
+
+@test "AC2: the output never holds the value or any 8 character piece of it" {
+  local v i s
+  local vals=("$(GH)" "github_pat_$(rep b 82)" "$(AWS)" "xoxb-$(rep 9 12)" "$(PW)-pw")
+  for v in "${vals[@]}"; do
+    case "$v" in *-pw) s="password=$v" ;; *) s="here $v end" ;; esac
+    scan "$s"
+    blocked
+    for ((i = 0; i + 8 <= ${#v}; i++)); do
+      case "$output" in *"${v:i:8}"*) echo "leaked: ${v:i:8}"; return 1 ;; esac
+    done
+  done
+  scan "https://hooks.slack.com/services/T$(rep A 8)/B$(rep B 8)/Zq8w$(rep 7 20)"
+  blocked
+  case "$output" in *Zq8w7777*|*TAAAAAAAA*) return 1 ;; esac
+  scan "x $(KEY) y"
+  case "$output" in *PRIVATE*|*BEGIN*) return 1 ;; esac
+}
+
+@test "AC3: ordinary prompts pass" {
+  local p
+  local ok=(
+    "my password is long"
+    "password: reset it"
+    "set password=short"
+    "the secret to good code is tests"
+    'password=$DB_PASSWORD_FROM_ENV'
+    'password = os.getenv("DB_PASSWORD_X")'
+    '{"password": "<your-password>"}'
+    'password=********************'
+    'password=%(pw)s_long_value'
+    'password=${SOME_VARIABLE_NAME}'
+    'secret=process.env.SOME_SECRET_X'
+    "password=$(rep x 20)"
+    "password=$(rep 0 20)"
+    "commit $(rep a 40)"
+    "id 123e4567-e89b-12d3-a456-426614174000"
+    "AKIAIOSFODNN7EX""AMPLE"
+    "ghp_$(rep A 35)"
+    "ghp_$(rep A 37)"
+    "xoxb-12345"
+    "Please review the change to the parser and tell me whether the tests cover the empty case."
+  )
+  for p in "${ok[@]}"; do scan "$p"; silent || { echo "blocked: $p"; return 1; }; done
+  p="package main"$'\n'"import \"fmt\""$'\n'
+  for _ in 1 2 3 4 5 6 7 8 9 10; do p="${p}func Add(a, b int) int { return a + b }"$'\n'"var password string"$'\n'; done
+  scan "$p"
+  silent
+}
+
+@test "AC4: no jq, bad input, non-string and empty prompt are silent" {
+  PATHV="$W/sys" scan "$(GH)"; silent
+  local raw
+  for raw in 'not json' '[1,2]' '"str"' '{"prompt":5}' '{"prompt":null}' '{"prompt":""}' '{}' ''; do
+    run env PATH="$P" "$HOOK" <<< "$raw"
+    silent
+  done
+}
+
+@test "the allow-secret marker in brackets lets the prompt through, in any case" {
+  # Built at run time, so pasting this file into a prompt is still scanned.
+  scan "$(GH) [allow-$(printf secret)]"; silent
+  scan "[ALLOW-$(printf Secret)] $(KEY)"; silent
+  scan "$(GH) allow-secret"; blocked
+}
+
+@test "gitleaks: a rule adds its kind; generic-api-key is ignored" {
+  echo '[{"RuleID":"stripe-access-token","Secret":"REDACTED"},{"RuleID":"generic-api-key"},{"RuleID":"stripe-access-token"}]' > "$STUB_JSON"
+  PATHV="$W/stubs:$P" scan "just text"
+  blocked
+  [ "$(kinds)" = "a secret matching gitleaks rule stripe-access-token" ]
+  echo '[{"RuleID":"generic-api-key"}]' > "$STUB_JSON"
+  PATHV="$W/stubs:$P" scan "just text"
+  silent
+}
+
+@test "gitleaks: built-in kinds come first and a mapped rule is not duplicated" {
+  echo '[{"RuleID":"stripe-access-token"},{"RuleID":"github-pat"},{"RuleID":"aws-access-token"},{"RuleID":"slack-bot-token"}]' > "$STUB_JSON"
+  PATHV="$W/stubs:$P" scan "$(GH)"
+  [ "$(kinds)" = "an AWS access key id, a GitHub token, a Slack token and a secret matching gitleaks rule stripe-access-token" ]
+  echo '[{"RuleID":"Bad Rule!/..'"$(rep x 60)"'"}]' > "$STUB_JSON"
+  PATHV="$W/stubs:$P" scan "text"
+  [ "$(kinds)" = "a secret matching gitleaks rule badrule$(rep x 33)" ]
+}
+
+@test "gitleaks: garbage output or exit 1 still gives the built-in result" {
+  STUB_MODE=garbage PATHV="$W/stubs:$P" scan "$(GH)"
+  blocked; [ "$(kinds)" = "a GitHub token" ]
+  STUB_MODE=fail PATHV="$W/stubs:$P" scan "$(GH)"
+  blocked; [ "$(kinds)" = "a GitHub token" ]
+  STUB_MODE=fail PATHV="$W/stubs:$P" scan "plain"
+  silent
+}
+
+@test "gitleaks: gets the prompt on stdin, --redact and a report path of -, writes no file" {
+  echo '[]' > "$STUB_JSON"
+  PATHV="$W/stubs:$P" scan "hello $(rep w 5) there"
+  silent
+  [ "$(cat "$STUB_STDIN")" = "hello wwwww there" ]
+  grep -q -e '--redact' "$STUB_LOG"
+  grep -q -e '--report-path -' "$STUB_LOG"
+  [ -z "$(ls -A "$W/cwd")" ]
+}
+
+@test "a 1 MB prompt with a token at the end is blocked quickly" {
+  local chunk big
+  chunk="The quick brown fox jumps over the lazy dog, password reset secret; line of a log. "
+  big="$chunk"
+  while [ "${#big}" -lt 100000 ]; do big="$big$big"; done
+  big="$(for _ in 1 2 3 4 5 6 7 8 9 10; do printf '%s' "$big"; done) $(GH)"
+  [ "${#big}" -gt 1000000 ]
+  local t0=$SECONDS
+  scan "$big"
+  blocked
+  echo "elapsed: $((SECONDS - t0))s" >&3
+  [ $((SECONDS - t0)) -le 5 ]
+}

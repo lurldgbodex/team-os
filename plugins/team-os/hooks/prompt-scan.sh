@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# UserPromptSubmit hook: block a prompt that contains a pasted secret, before it reaches Claude.
+#
+# Claude Code sends JSON on stdin before it handles a prompt:
+#   { "session_id", "transcript_path", "cwd", "permission_mode",
+#     "hook_event_name": "UserPromptSubmit", "prompt": "...", "prompt_id" }
+# We print nothing, or ONE JSON message when the prompt looks like it holds a secret
+# (see block()), and ALWAYS exit 0. Anything unexpected fails open and silent.
+#
+# Built-in patterns (high confidence only): a private key header, an AWS access key id,
+# a GitHub token, a Slack token or webhook URL, and password=/secret= with a literal value
+# of 12+ characters (not a variable, placeholder or one repeated character). When gitleaks
+# is on PATH its findings are added (any rule except generic-api-key), run on stdin with
+# the report on stdout: nothing is written to disk and nothing leaves the machine.
+# A failing gitleaks is ignored.
+#
+# The message names only the KINDS found, never any part of the value. suppressOriginalPrompt
+# stops Claude Code from echoing the prompt (with the secret) in its block message.
+# A prompt with [allow-secret] in it (any case) is let through. Nothing is logged.
+
+set -u
+exec 2>/dev/null   # fail open without noise
+
+# The output shape lives here only. $1 = the kinds, e.g. "a GitHub token and a private key".
+block() {
+  jq -nc --arg k "$1" '{
+    decision: "block",
+    reason: ("Team OS prompt scan: this prompt looks like it contains " + $k + ", so it was not sent to Claude. Replace the value with a placeholder such as <REDACTED> and send it again; a copy may remain in the local session transcript. If this is a false alarm, add [allow-secret] to the prompt."),
+    hookSpecificOutput: {hookEventName: "UserPromptSubmit", suppressOriginalPrompt: true}}'
+}
+
+# Reads the hook input on stdin, $g = gitleaks output (may be empty); prints the kinds as a
+# sentence, or nothing. All matching is here, in one program: each regex is linear.
+SCAN='
+def found($re; $f): any(match($re; $f); true);
+# password=value and "password": value; the value must look literal.
+def literal($re): any(match($re; "gi") | .captures[0].string;
+  (test("^[$<{%*(\\[]") or contains("(") or test("^(?:process\\.env|os\\.environ)") or test("^(.)\\1*$")) | not);
+def joined: if length < 2 then join("")
+  elif length == 2 then join(" and ")
+  else (.[:-1] | join(", ")) + " and " + .[-1] end;
+def gmap: if test("^(github-pat|github-fine-grained-pat|github-oauth|github-app-token|github-refresh-token)$") then "gh"
+  elif . == "aws-access-token" then "aws"
+  elif . == "private-key" then "pk"
+  elif . == "slack-webhook-url" then "hook"
+  elif startswith("slack-") then "slack"
+  else null end;
+.prompt as $p
+| [{k: "pk", t: "a private key", m: ($p | found("-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----"; "")) },
+   {k: "aws", t: "an AWS access key id", m: ($p | any(match("(?<![A-Za-z0-9])(?:AKIA|ASIA)[A-Z0-9]{16}(?![A-Za-z0-9])"; "g").string; endswith("EXAMPLE") | not))},
+   {k: "gh", t: "a GitHub token", m: ($p | found("(?<![A-Za-z0-9_])(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{82})(?![A-Za-z0-9_])"; "g"))},
+   {k: "slack", t: "a Slack token", m: ($p | found("xox[abposr]-[A-Za-z0-9-]{10,}"; "g"))},
+   {k: "hook", t: "a Slack webhook URL", m: ($p | found("https://hooks\\.slack\\.com/services/T[A-Z0-9]+/B[A-Z0-9]+/[A-Za-z0-9]+"; "g"))},
+   {k: "pw", t: "a password or secret", m: ($p | literal("(?:password|passwd|secret)[ \\t]*=[ \\t]*[\"\u0027]?([^\\s\"\u0027]{12,})")
+       or literal("[\"\u0027][A-Za-z0-9_.-]*(?:password|passwd|secret)[\"\u0027][ \\t]*:[ \\t]*[\"\u0027]?([^\\s\"\u0027]{12,})"))}] as $canon
+| ([[$g | fromjson] | .[0]?] | .[0] // []) as $f
+| [if ($f | type) == "array" then $f[] | objects | .RuleID? | strings
+     | ascii_downcase | gsub("[^a-z0-9-]"; "") | .[:40] | select(. != "") else empty end] as $rules
+| ([$rules[] | gmap | strings]) as $mapped
+| [$canon[] | select(.m or (.k as $k | $mapped | index($k) != null)) | .t] as $builtin
+| [$rules[] | select(gmap == null and . != "generic-api-key")]
+  | reduce .[] as $r ([]; if any(.[]; . == $r) then . else . + [$r] end)
+  | map("a secret matching gitleaks rule " + .) as $extra
+| ($builtin + $extra) | joined'
+
+main() {
+  command -v jq >/dev/null 2>&1 || return 0
+  local input g kinds
+  input="$(cat)"
+  printf '%s' "$input" | jq -e 'type == "object" and (.prompt | type) == "string" and (.prompt | length) > 0
+    and ((.prompt | test("\\[allow-secret\\]"; "i")) | not)' >/dev/null || return 0
+
+  g=""
+  if command -v gitleaks >/dev/null 2>&1; then
+    # stdin is a pipe, the report goes to stdout ("-"), --redact keeps values out of it.
+    g="$(printf '%s' "$input" | jq -j '.prompt' |
+      gitleaks stdin --no-banner --redact --report-format json --report-path - --exit-code 0 2>/dev/null)" || g=""
+  fi
+  # jq 1.6 treats an unparsable $g as an error inside the program, so check it here.
+  printf '%s' "$g" | jq -e . >/dev/null 2>&1 || g="[]"
+  kinds="$(printf '%s' "$input" | jq -r --arg g "$g" "$SCAN")" || return 0
+  [ -n "$kinds" ] || return 0
+  block "$kinds"
+}
+
+main
+exit 0
