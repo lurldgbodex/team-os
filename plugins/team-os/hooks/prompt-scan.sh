@@ -41,7 +41,11 @@ def elem: "(?:\\.(?:[A-Za-z_]+|[0-9]+)|\\[(?:\"[^\"]*\"|\u0027[^\u0027]*\u0027|[
 def chain: test("^[A-Za-z_]+(?:" + elem + ")+$") or test("^[A-Za-z_]+(?:" + elem + ")*\\[$");
 def literal($re): any(match($re; "gi") | .captures[0].string | sub("[;,)]+$"; "");
   test("^eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.") or
-  ((test("^[$<{%*(\\[]") or contains("(") or test("^(.)\\1*$")
+  ((test("^\\$(?:[A-Za-z_][A-Za-z0-9_]*$|\\{|\\()")   # $VAR ${...} $(...)
+   or test("^[A-Za-z_]+(?:\\.[A-Za-z_]+)*\\(")         # a call: foo.bar(
+   or test("^<[^>]*>?$")                                # <placeholder>
+   or test("^\\{\\{|^%\\(")                              # {{ template }} and %(name)s
+   or test("^(.)\\1*$")                                 # a mask: one repeated character
    or chain
    or test("^(?:/|\\./|~/)")
    or test("your|example|placeholder|redacted|changeme"; "i")

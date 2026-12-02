@@ -300,3 +300,27 @@ AWS() { printf 'AKIA%s%s' "$(rep Q 8)" "$(rep 4 8)"; }
     'pass''word=cfg.db[0].pass''word' \
     'sec''ret=settings.SECRET_KEY'
 }
+
+@test "only code shapes are skipped; a value that merely starts with a symbol is blocked" {
+  each_blocked \
+    'pass''word=Ab1(xyzQwerty99' \
+    'pass''word=$Ab1xyz!Qwerty99' \
+    'pass''word=*Ab1xyzQwerty99' \
+    'pass''word=%Ab1xyzQwerty99' \
+    'pass''word=[Ab1xyzQwerty99' \
+    'pass''word={Ab1xyzQwerty99'
+  each_silent \
+    'pass''word=$DB_PASSWORD' \
+    'pass''word=${DB_PASSWORD}' \
+    'pass''word=$(cat /run/sec''ret)' \
+    'pass''word = os.getenv("DB_PASSWORD_LONG")' \
+    'sec''ret=foo.bar(baz_9_long)' \
+    '"pass''word": "<your-pass''word>"' \
+    'pass''word={{ .Values.dbPass''word }}' \
+    'pass''word=%(db_pass''word)s' \
+    'pass''word=************' \
+    'sec''ret=process.env.MY_SECRET_VALUE' \
+    'pass''word=<some-value-here-x'
+  # A $ plus a plain identifier cannot be told from a shell variable, so it passes.
+  each_silent 'pass''word=$Ab1xyzQwerty99'
+}
