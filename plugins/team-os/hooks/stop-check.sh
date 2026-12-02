@@ -78,7 +78,8 @@ def code($roots; $excl):
 
 # Drop heredoc bodies (up to the end if the closing word is missing), quoted
 # text and $((...)) arithmetic (data, no commands), but keep the rest of the
-# heredoc's first line, what a quoted $(...) would run and plain quoted words
+# heredoc's first line, what a quoted $(...) would run (normalised the same way,
+# so a "$(cat <<'EOF' ...)" commit or PR body stays text) and plain quoted words
 # such as paths, so out="$(bin/test.sh 2>&1)" still counts. One left-to-right
 # pass, so whichever starts first wins: a quote swallows a "<<" inside it, and
 # a heredoc swallows the quotes in its body (an apostrophe in prose is fine).
@@ -95,7 +96,7 @@ def norm:
       else
         (.d // .s // "") as $q
         | if ($q | test("^[A-Za-z0-9_./:@+=-]+$")) then $q
-          elif .d != null then ([$q | scan("\\$\\(([^)]*)\\)") | "\n" + .[0]] | join(""))
+          elif .d != null then ([$q | scan("\\$\\(([^)]*)\\)") | "\n" + (.[0] | norm)] | join(""))
           else "" end
       end);
 

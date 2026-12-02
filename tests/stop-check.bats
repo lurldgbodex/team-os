@@ -243,6 +243,12 @@ LIST
   [ "$(counts $'cat <<EOF && go test ./...\nx\nEOF')" = yes ]
 }
 
+@test "a heredoc inside a quoted \$(...) is text, as in a commit or PR body" {
+  [ "$(counts $'gh pr create --body "$(cat <<\'EOF\'\nTested with `go test ./...`\nEOF\n)"')" = no ]
+  [ "$(counts $'git commit -m "$(cat <<\'EOF\'\nfix: x\n\ngo test ./...\nEOF\n)"')" = no ]
+  [ "$(counts $'git commit -m "$(cat <<\'EOF\'\nfix: x\nEOF\n)" && go test ./...')" = yes ]
+}
+
 @test "heredoc delimiters may use other word characters, and CRLF line ends" {
   local d
   for d in "END-X" "END.X" "'END-X'" '"END.X"' "E+1" "_9"; do
