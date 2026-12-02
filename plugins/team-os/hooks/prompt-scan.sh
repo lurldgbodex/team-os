@@ -57,9 +57,14 @@ def same: test("^(.)\\1*$");   # one repeated character: a documentation placeho
 # (a value holds no whitespace, so a line is one value). A JWT shape is always literal.
 def words: "your|example|placeholder|redacted|changeme";
 def elem: "(?:\\.(?:[a-z_]+|[0-9]+)|\\[[0-9]+\\])";                 # .name  .0  [0]
+def seg: "[a-z_][a-z0-9_]*";                                        # an identifier, digits allowed
+# A call is a name chain (a.b, a->b), then "(" and either the end of the value (it stops at a
+# quote or space: f(  $o->get( ) or arguments, ")" and more chained calls: f(x).g(y).
+# Text after a "(" that is never closed is not a call: Ab1(xyzQwerty99 is a password.
+def callend: "(?:$|[^()]*\\)(?:(?:\\.|->)" + seg + "(?:\\([^()]*\\))?)*$)";
 def skip: [
     "\\$(?:[a-z_][a-z0-9_]*$|\\{|\\()",                       # $VAR ${...} $(...)
-    "[a-z_]+(?:\\.[a-z_]+)*\\(",                              # a call: foo.bar(
+    "\\$?" + seg + "(?:(?:\\.|->)" + seg + ")*\\(" + callend,   # a call: foo.bar(  $o->m(  f(x).g()
     "<[^>\n]*>?$",                                            # <placeholder>
     "\\{\\{|%\\(",                                           # {{ template }} and %(name)s
     "(.)\\1*$",                                               # a mask: one repeated character
@@ -70,7 +75,8 @@ def skip: [
     "(?:" + words + ")(?:[-_.]|$)",                            # or a value that starts with one
     "[a-z_.-]*$"                                               # letters only: an identifier
   ] | "(?m)^(?:" + join("|") + ").*$";
-def vals($re): [.[] | match($re; "gi") | .captures[0].string | sub("[;,)]+$"; "")];
+# a trailing ")" is kept on a value with a "(", so a call can be told from an unclosed text
+def vals($re): [.[] | match($re; "gi") | .captures[0].string | sub("[;,]+$"; "") | if contains("(") then . else sub("\\)+$"; "") end];
 def literal($res): [$res[] as $re | vals($re)[]] | unique
   | any(.[]; test("^eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\."))
     or any([range(0; length; 100) as $i | .[$i:$i + 100]][]; length as $n | (map(ascii_downcase) | join("\n") | [match(skip; "g")] | length) < $n);

@@ -206,6 +206,25 @@ AWS() { printf 'AKIA%s%s' "$(rep Q 8)" "$(rep 4 8)"; }
   scan "SEC""RET=$(PW)";    blocked
 }
 
+@test "calls with digits in the name and PHP calls pass; a letter-digit word followed by ( and more text is blocked" {
+  each_silent \
+    'password = base64.b64decode(enc)' \
+    'password = hashlib.sha256(raw).hexdigest()' \
+    'password = sha256(salt+raw)' \
+    'password = base64decode(var.x)' \
+    '$password = $this->config->get('\''db.password'\'');' \
+    '$secret = $container->get('\''app.secret'\'');' \
+    'password = $this->config->get_value2(' \
+    'password=db.connect2(creds).get_token()'
+  each_blocked \
+    'pass''word=Ab1(xyzQwerty99' \
+    'pass''word=Ab1.Cd2(xyzQwerty99' \
+    'pass''word=creds.db[name]' \
+    'sec''ret=abc.DEF123ghi' \
+    'pass''word=Ab1.Cd2.Ef3.Gh4' \
+    "sec""ret=eyJ$(rep a 20).eyJ$(rep b 20).$(rep c 20)"
+}
+
 # scan_raw JSON: run the hook on the given raw JSON text (for escapes jq would not write).
 scan_raw() {
   printf '%s' "$1" > "$W/in.json"
