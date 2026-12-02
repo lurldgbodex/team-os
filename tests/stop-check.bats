@@ -222,6 +222,27 @@ LIST
   [ "$(counts $'cat <<< word\ngo test ./...')" = yes ]
 }
 
+@test "<< inside quotes or arithmetic is not a heredoc" {
+  local c
+  while IFS= read -r c; do
+    [ "$(counts "$c"$'\ngo test ./...')" = yes ] || { echo "should count: $c"; return 1; }
+  done <<'LIST'
+git commit -m "docs: explain <<EOF handling"
+echo "a << b"
+grep '<<EOF' f
+x=$((a << b))
+x=$(( (a + 1) << b ))
+LIST
+  # A quoted string over several lines.
+  [ "$(counts $'git commit -m "line one\nexplain <<EOF here\n"\ngo test ./...')" = yes ]
+  # A heredoc that starts first owns the quotes in its body.
+  [ "$(counts $'cat <<EOF\ndon\'t "stop\nEOF\ngo test ./...')" = yes ]
+  [ "$(counts $'cat <<EOF\ndon\'t go test ./...\nEOF')" = no ]
+  # What follows a heredoc opener keeps its quote handling.
+  [ "$(counts $'cat <<EOF | grep "go test"\nx\nEOF')" = no ]
+  [ "$(counts $'cat <<EOF && go test ./...\nx\nEOF')" = yes ]
+}
+
 @test "a test command on a later line counts" {
   [ "$(counts $'echo a\ngo test ./...')" = yes ]
 }

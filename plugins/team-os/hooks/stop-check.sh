@@ -76,18 +76,25 @@ def code($roots; $excl):
          and (. as $p | any($excl[]; . as $x | $p | startswith($x + "/")) | not)
        else true end);
 
-# Drop heredoc bodies (up to the end if the closing word is missing) and quoted
-# text (they are data), but keep the rest of the heredoc's first line, what a
-# quoted $(...) would run and plain quoted words such as paths, so
-# out="$(bin/test.sh 2>&1)" still counts.
+# Drop heredoc bodies (up to the end if the closing word is missing), quoted
+# text and $((...)) arithmetic (data, no commands), but keep the rest of the
+# heredoc's first line, what a quoted $(...) would run and plain quoted words
+# such as paths, so out="$(bin/test.sh 2>&1)" still counts. One left-to-right
+# pass, so whichever starts first wins: a quote swallows a "<<" inside it, and
+# a heredoc swallows the quotes in its body (an apostrophe in prose is fine).
 def norm:
-  gsub("(?<!<)<<-?[ \\t]*[\"']?(?<w>[A-Za-z_][A-Za-z0-9_]*)[\"']?(?<r>[^\n]*)\n(?:(?:[^\n]*\n)*?[ \\t]*\\k<w>(?=\n|$)|[\\s\\S]*)"; .r)
-  | gsub("\\\\\n"; " ")
-  | gsub("\"(?<d>(?:[^\"\\\\]|\\\\.)*)\"|'(?<s>[^']*)'";
-      (.d // .s // "") as $q
-      | if ($q | test("^[A-Za-z0-9_./:@+=-]+$")) then $q
-        elif .d != null then ([$q | scan("\\$\\(([^)]*)\\)") | "\n" + .[0]] | join(""))
-        else "" end);
+  gsub("\\\\\n"; " ")
+  | gsub("(?<a>\\$\\(\\((?:[^()]|\\((?:[^()])*\\))*\\)\\))"
+      + "|\"(?<d>(?:[^\"\\\\]|\\\\.)*)\"|'(?<s>[^']*)'"
+      + "|(?<!<)<<-?[ \\t]*[\"']?(?<w>[A-Za-z_][A-Za-z0-9_]*)[\"']?(?<r>[^\n]*)\n(?:(?:[^\n]*\n)*?[ \\t]*\\k<w>(?=\n|$)|[\\s\\S]*)";
+      if .a != null then " "
+      elif .r != null then (.r | norm)
+      else
+        (.d // .s // "") as $q
+        | if ($q | test("^[A-Za-z0-9_./:@+=-]+$")) then $q
+          elif .d != null then ([$q | scan("\\$\\(([^)]*)\\)") | "\n" + .[0]] | join(""))
+          else "" end
+      end);
 
 def lit: explode
   | map(. as $c | if ([92,94,36,46,124,63,42,43,40,41,91,93,123,125] | index($c)) then [92, $c] else [$c] end)
