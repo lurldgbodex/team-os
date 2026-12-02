@@ -92,7 +92,6 @@ def gmap: if test("^(github-pat|github-fine-grained-pat|github-oauth|github-app-
 | ([$rules[] | gmap | strings]) as $mapped
 | [$canon[] | select(.m or (.k as $k | $mapped | index($k) != null)) | .t] as $builtin
 | [$rules[] | select(gmap == null and . != "generic-api-key")]
-  | reduce .[] as $r ([]; if any(.[]; . == $r) then . else . + [$r] end)
   | map("a secret matching gitleaks rule " + .) as $extra
 | ($builtin + $extra) | joined'
 

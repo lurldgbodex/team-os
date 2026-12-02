@@ -175,6 +175,7 @@ AWS() { printf 'AKIA%s%s' "$(rep Q 8)" "$(rep 4 8)"; }
     "ghp_$(rep x 36)"
     "github_pat_$(rep x 82)"
     "AKIA$(rep X 16)"
+    "https://hooks.slack.com/services/T$(rep 0 8)/B$(rep 0 8)/$(rep a 12)$(rep 5 12)"
     "https://hooks.slack.com/services/T$(rep 0 8)/B$(rep 0 8)/$(rep X 24)"
     "https://hooks.slack.com/services/T$(rep A 8)/B$(rep B 8)/$(rep X 24)"
   )
@@ -329,6 +330,8 @@ AWS() { printf 'AKIA%s%s' "$(rep Q 8)" "$(rep 4 8)"; }
   # The one sample only the placeholder-word rule lets through: it has a digit, so
   # no other rule skips it. Removing that rule makes this test fail.
   each_silent 'pass''word=your-pass''word-123'
+  # And the one only the no-digit word rule lets through: a symbol, so not letters only.
+  each_silent 'pass''word=my-your-pass''word-here!'
 }
 
 @test "Slack refresh (xoxe) and app-level (xapp) tokens are blocked; placeholders pass" {
@@ -405,4 +408,15 @@ timed() {
   unset GITLEAKS_CONFIG
   PATHV="$W/stubs:$P" scan "plain text"
   [ "$(cat "$STUB_CFG")" = "unset" ]
+}
+
+@test "gitleaks: at most 50 rule ids are named, however many the report holds" {
+  local i ids=""
+  for i in $(seq -w 1 60); do ids="$ids{\"RuleID\":\"rule-$i\"},"; done
+  echo "[${ids%,}]" > "$STUB_JSON"
+  PATHV="$W/stubs:$P" scan "just text"
+  blocked
+  [ "$(kinds | grep -o 'gitleaks rule' | wc -l)" -eq 50 ]
+  case "$(kinds)" in *rule-50*) ;; *) return 1 ;; esac
+  case "$(kinds)" in *rule-51*) return 1 ;; esac
 }
