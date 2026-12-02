@@ -32,5 +32,6 @@ Then give the one-minute tour:
 - `gh pr merge` asks for your confirmation first.
 - If Claude edits code and runs no test command afterwards, it is asked once to run the tests or say why not.
 - Files Claude edits are formatted with the repo's own `gofmt`, `dart format` or Prettier. Opt a repo out with a `.team-os-no-format` file.
+- A prompt with a pasted secret (private key, token, `password=...`) is blocked before it reaches Claude. Add `[allow-secret]` to the prompt for a false alarm.
 - The status line shows model, context use and Team OS version.
 - To update, run `git pull` in the Team OS folder. Rules and the plugin refresh automatically.
