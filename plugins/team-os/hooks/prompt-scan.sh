@@ -104,8 +104,22 @@ main() {
   command -v jq >/dev/null 2>&1 || return 0
   local input g r kinds cfg
   input="$(cat)"
-  printf '%s' "$input" | jq -e 'type == "object" and (.prompt | type) == "string" and (.prompt | length) > 0
-    and ((.prompt | test("\\[allow-secret\\]"; "i")) | not)' >/dev/null || return 0
+  local gate rc=0
+  gate='type == "object" and (.prompt | type) == "string" and (.prompt | length) > 0
+    and ((.prompt | test("\\[allow-secret\\]"; "i")) | not)'
+  printf '%s' "$input" | jq -e "$gate" >/dev/null || rc=$?
+  if [ "$rc" -ge 2 ]; then
+    # jq could not parse the input; a lone surrogate escape (\ud800) is the usual cause and would
+    # otherwise switch the scan off. Retry once with each surrogate escape turned into U+FFFD. The
+    # (^|[^\\])((\\\\)*) part skips an escaped backslash (\\ud800 is text, not a surrogate); the
+    # second pass catches back-to-back escapes the first one stepped over.
+    input="$(printf '%s' "$input" | sed -E \
+      -e 's/(^|[^\\])((\\\\)*)\\u[dD][89a-fA-F][0-9a-fA-F]{2}/\1\2\\ufffd/g' \
+      -e 's/(^|[^\\])((\\\\)*)\\u[dD][89a-fA-F][0-9a-fA-F]{2}/\1\2\\ufffd/g')"
+    printf '%s' "$input" | jq -e "$gate" >/dev/null || return 0
+  else
+    [ "$rc" -eq 0 ] || return 0
+  fi
 
   # Built-ins first: they are fast and always run. gitleaks is only asked when they found
   # nothing, so a slow gitleaks (and the hook timeout) can never let a built-in match through.

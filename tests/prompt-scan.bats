@@ -11,7 +11,7 @@ setup() {
   W="$(cd "$SANDBOX" && pwd -P)"
   mkdir -p "$W/sys" "$W/jqd" "$W/stubs" "$W/cwd"
   local t p
-  for t in bash env cat; do p="$(command -v "$t")" && ln -s "$p" "$W/sys/$t"; done
+  for t in bash env cat sed; do p="$(command -v "$t")" && ln -s "$p" "$W/sys/$t"; done
   ln -s "$(command -v jq)" "$W/jqd/jq"
   cat > "$W/stubs/gitleaks" <<'STUB'
 #!/usr/bin/env bash
@@ -191,6 +191,29 @@ AWS() { printf 'AKIA%s%s' "$(rep Q 8)" "$(rep 4 8)"; }
   scan "x $(GH)_z y";        silent
   scan "password=foo.bar(baz_9_long)"; silent
   scan "x $(AWS) y";         blocked
+}
+
+# scan_raw JSON: run the hook on the given raw JSON text (for escapes jq would not write).
+scan_raw() {
+  printf '%s' "$1" > "$W/in.json"
+  cd "$W/cwd" && run env PATH="${PATHV:-$P}" "$HOOK" < "$W/in.json"
+}
+
+@test "a lone surrogate escape does not disable the scan" {
+  local g
+  g="$(GH)"
+  scan_raw "{\"prompt\":\"\\ud800 $g\"}";                 blocked
+  scan_raw "{\"prompt\":\"\\udc00 $g\"}";                 blocked
+  scan_raw "{\"prompt\":\"\\ud800\\ud800\\udfff x $g\"}"; blocked
+  scan_raw "{\"prompt\":\"a\\\\\\ud800 $g\"}";            blocked
+  scan_raw "{\"prompt\":\"\\ud83d\\ude00 $g\"}";          blocked
+  [ "$(kinds)" = "a GitHub token" ]
+  # an escaped backslash before ud800 is text, not a surrogate: valid JSON, still scanned
+  scan_raw "{\"prompt\":\"\\\\ud800 $g\"}";               blocked
+  scan_raw "{\"prompt\":\"\\ud800 nothing here\"}";       silent
+  scan_raw "{\"prompt\":\"\\ud83d\\ude00 hello\"}";       silent
+  scan_raw "{\"prompt\":\"\\ud800 $g [allow-secret]\"}";  silent
+  scan_raw "{\"prompt\":\"\\ud800 $g\"";                  silent
 }
 
 @test "AC4: no jq, bad input, non-string and empty prompt are silent" {
