@@ -8,8 +8,13 @@
 # (see block()), and ALWAYS exit 0. Anything unexpected fails open and silent.
 #
 # Built-in patterns (high confidence only): a private key header, an AWS access key id,
-# a GitHub token, a Slack token or webhook URL, and password=/secret= with a literal value
-# of 12+ characters (not a variable, placeholder or one repeated character). The built-ins
+# a GitHub token, a Slack token (xox*, xoxe, xapp) or webhook URL, and password=/secret= (also
+# aws_secret_access_key=...) with a literal value of 12+ characters. Skipped as code or
+# placeholder: $VAR, ${...}, $(...), calls, identifier chains with no letter-digit mixing
+# (a.b, a[0]), <...>, {{...}}, %(...)s, one repeated character, paths of 2+ segments, placeholder
+# words (in a value with no digit, or at its start) and values of only letters, - _ and . (so a
+# generated password like kXq-PmZr-TvBn-WcYd is missed). A JWT shape is always blocked. The prompt
+# is scanned in overlapping 4096 character windows, so time is linear in its size. The built-ins
 # run first; only when they find nothing and gitleaks is on PATH is it asked (any rule except
 # generic-api-key), on stdin with the report on stdout: nothing is written to disk and
 # nothing leaves the machine. A failing gitleaks is ignored. It runs from /, so a repo
@@ -32,7 +37,7 @@ block() {
 }
 
 # Reads the hook input on stdin, $r = a JSON array of gitleaks rule ids (may be empty); prints the kinds as a
-# sentence, or nothing. All matching is here, in one program: each regex is linear.
+# sentence, or nothing. All matching is here, in one program: each pattern runs on windows of the prompt.
 SCAN='
 # Regex matching in jq takes time quadratic in the number of matches in one string, so the prompt
 # is scanned in windows of 4096 characters that overlap by 128 (longer than any token or key we
