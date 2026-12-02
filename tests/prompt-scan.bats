@@ -176,6 +176,17 @@ AWS() { printf 'AKIA%s%s' "$(rep Q 8)" "$(rep 4 8)"; }
   for p in "${ok[@]}"; do scan "$p"; silent || { echo "blocked: $p"; return 1; }; done
 }
 
+@test "token boundaries: a key glued to a word, and a call value, pass" {
+  scan "x a$(AWS) y";        silent
+  scan "x 7$(AWS) y";        silent
+  scan "x $(AWS)b y";        silent
+  scan "x a_$(GH) y";        silent
+  scan "x 1$(GH) y";         silent
+  scan "x $(GH)_z y";        silent
+  scan "password=foo.bar(baz_9_long)"; silent
+  scan "x $(AWS) y";         blocked
+}
+
 @test "AC4: no jq, bad input, non-string and empty prompt are silent" {
   PATHV="$W/sys" scan "$(GH)"; silent
   local raw
