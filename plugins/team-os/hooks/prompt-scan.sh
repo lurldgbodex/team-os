@@ -33,9 +33,15 @@ block() {
 # sentence, or nothing. All matching is here, in one program: each regex is linear.
 SCAN='
 def found($re; $f): any(match($re; $f); true);
-# password=value and "password": value; the value must look literal.
-def literal($re): any(match($re; "gi") | .captures[0].string;
-  (test("^[$<{%*(\\[]") or contains("(") or test("^(?:process\\.env|os\\.environ)") or test("^(.)\\1*$")) | not);
+# password=value and "password": value; the value must look literal. Not literal: a variable,
+# call or env lookup, an identifier chain (a.b or a[0]), a path, a placeholder word, or a plain
+# word with no digit and no symbol (an identifier, not a password).
+def literal($re): any(match($re; "gi") | .captures[0].string | sub("[;,)]+$"; "");
+  (test("^[$<{%*(\\[]") or contains("(") or test("^(?:process\\.env|os\\.environ)") or test("^(.)\\1*$")
+   or test("^[A-Za-z_$][A-Za-z0-9_$]*(?:\\.[A-Za-z_$][A-Za-z0-9_$]*|\\[.*)+$")
+   or test("^(?:/|\\./|~/)")
+   or test("your|example|placeholder|redacted|changeme"; "i")
+   or test("^[A-Za-z_.-]*$")) | not);
 def joined: if length < 2 then join("")
   elif length == 2 then join(" and ")
   else (.[:-1] | join(", ")) + " and " + .[-1] end;

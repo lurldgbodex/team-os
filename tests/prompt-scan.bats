@@ -131,6 +131,38 @@ AWS() { printf 'AKIA%s' "$(rep Q 16)"; }
   silent
 }
 
+@test "password and secret assignments in ordinary code pass" {
+  local p
+  local ok=(
+    'password = request.form["password"]'
+    'password = self.password_hash_value'
+    'const secret = this.config.secretKey;'
+    'password=args.password'
+    'DB_PASSWORD=/run/secrets/db_password'
+    'SECRET=your-secret-here-please'
+    'password=user_password_value'
+    'secret=foo.bar(baz_long_x)'
+    'password=changeme-long-value'
+    'api_secret=EXAMPLE_SECRET_VALUE'
+    'password=~/keys/the_password_file'
+  )
+  for p in "${ok[@]}"; do scan "$p"; silent || { echo "blocked: $p"; return 1; }; done
+}
+
+@test "literal password and secret values are still blocked" {
+  local p
+  local bad=(
+    'password=Tr0ub4dor-and-3-horses'
+    'DB_PASSWORD=hunter2hunter2'
+    'client_secret=aB3dE5gH7jK9mN1p'
+    'https://x.test/cb?client_secret=aB3dE5gH7jK9mN1p&a=1'
+    '{"password": "S3cure!Pass#2024"}'
+    "{'secret' :'q8W!e7R#t6Y\$u5'}"
+    'export SECRET="Zx9-Qw8-Er7-Ty6"'
+  )
+  for p in "${bad[@]}"; do scan "$p"; blocked || { echo "passed: $p"; return 1; }; done
+}
+
 @test "AC4: no jq, bad input, non-string and empty prompt are silent" {
   PATHV="$W/sys" scan "$(GH)"; silent
   local raw
