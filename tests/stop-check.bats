@@ -243,6 +243,19 @@ LIST
   [ "$(counts $'cat <<EOF && go test ./...\nx\nEOF')" = yes ]
 }
 
+@test "heredoc delimiters may use other word characters, and CRLF line ends" {
+  local d
+  for d in "END-X" "END.X" "'END-X'" '"END.X"' "E+1" "_9"; do
+    local w="${d//[\'\"]/}"
+    [ "$(counts "cat <<$d"$'\nx\n'"$w"$'\ngo test ./...')" = yes ] || { echo "after: $d"; return 1; }
+    [ "$(counts "cat <<$d"$'\ngo test ./...\n'"$w")" = no ] || { echo "body: $d"; return 1; }
+    [ "$(counts "cat <<-$d"$'\nx\n\t'"$w"$'\ngo test ./...')" = yes ] || { echo "tab: $d"; return 1; }
+  done
+  [ "$(counts $'cat <<EOF\r\nx\r\nEOF\r\ngo test ./...')" = yes ]
+  [ "$(counts $'cat <<EOF\r\ngo test ./...\r\nEOF\r\n')" = no ]
+  [ "$(counts $'cat <<EOF\r\ngo test ./...\r\nmore\r\n')" = no ]
+}
+
 @test "a test command on a later line counts" {
   [ "$(counts $'echo a\ngo test ./...')" = yes ]
 }

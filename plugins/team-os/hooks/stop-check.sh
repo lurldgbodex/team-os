@@ -82,11 +82,14 @@ def code($roots; $excl):
 # such as paths, so out="$(bin/test.sh 2>&1)" still counts. One left-to-right
 # pass, so whichever starts first wins: a quote swallows a "<<" inside it, and
 # a heredoc swallows the quotes in its body (an apostrophe in prose is fine).
+# A heredoc word is any run of non-space, non-metacharacters, quoted or not;
+# the closing line is that word alone (leading blanks allowed for <<- and <<,
+# a trailing \r allowed for CRLF).
 def norm:
   gsub("\\\\\n"; " ")
   | gsub("(?<a>\\$\\(\\((?:[^()]|\\((?:[^()])*\\))*\\)\\))"
       + "|\"(?<d>(?:[^\"\\\\]|\\\\.)*)\"|'(?<s>[^']*)'"
-      + "|(?<!<)<<-?[ \\t]*[\"']?(?<w>[A-Za-z_][A-Za-z0-9_]*)[\"']?(?<r>[^\n]*)\n(?:(?:[^\n]*\n)*?[ \\t]*\\k<w>(?=\n|$)|[\\s\\S]*)";
+      + "|(?<!<)<<-?[ \\t]*[\"']?(?<w>[^\\s;&|<>()\"']+)[\"']?(?<r>[^\n]*)\n(?:(?:[^\n]*\n)*?[ \\t]*\\k<w>\\r?(?=\n|$)|[\\s\\S]*)";
       if .a != null then " "
       elif .r != null then (.r | norm)
       else
