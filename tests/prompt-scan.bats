@@ -152,13 +152,13 @@ AWS() { printf 'AKIA%s%s' "$(rep Q 8)" "$(rep 4 8)"; }
 @test "literal password and secret values are still blocked" {
   local p
   local bad=(
-    'password=Tr0ub4dor-and-3-horses'
-    'DB_PASSWORD=hunter2hunter2'
-    'client_secret=aB3dE5gH7jK9mN1p'
-    'https://x.test/cb?client_secret=aB3dE5gH7jK9mN1p&a=1'
-    '{"password": "S3cure!Pass#2024"}'
-    "{'secret' :'q8W!e7R#t6Y\$u5'}"
-    'export SECRET="Zx9-Qw8-Er7-Ty6"'
+    'pass''word=Tr0ub4dor-and-3-horses'
+    'DB_PASS''WORD=hunter2hunter2'
+    'client_sec''ret=aB3dE5gH7jK9mN1p'
+    'https://x.test/cb?client_sec''ret=aB3dE5gH7jK9mN1p&a=1'
+    '{"pass''word": "S3cure!Pass#2024"}'
+    "{'sec""ret' :'q8W!e7R#t6Y\$u5'}"
+    'export SEC''RET="Zx9-Qw8-Er7-Ty6"'
   )
   for p in "${bad[@]}"; do scan "$p"; blocked || { echo "passed: $p"; return 1; }; done
 }
