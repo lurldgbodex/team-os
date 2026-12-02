@@ -16,7 +16,10 @@
 #            Never a global prettier or npx: another version than CI's would
 #            cause drift, and npx can reach the network.
 # "Above" means walking up from the file's directory to the repo root, never
-# past it. Files outside git are never formatted.
+# past it. Files outside git are never formatted. A file that is itself a symlink
+# is skipped; a file in a symlinked folder is resolved to its real path and the
+# repo it lives in decides. A hard link cannot be detected cheaply and portably,
+# so one to a file outside the repo is formatted.
 #
 # Opt out with an empty .team-os-no-format file at the repo root, or a line
 # like this in CLAUDE.md (else AGENTS.md) at the root:   Format on edit: off
@@ -83,8 +86,9 @@ main() {
   [ -n "$f" ] || return 0
   case "$f" in /*) ;; *) f="${cwd:-$PWD}/$f" ;; esac
   [ -f "$f" ] || return 0
-  # A symlink could point outside the repo whose markers we check; the
-  # formatter would then rewrite a file elsewhere. Never follow one.
+  # A file that is a symlink could point outside the repo whose markers we
+  # check; the formatter would then rewrite a file elsewhere. Never follow one.
+  # (Folders are resolved below, so the file's own repo decides.)
   [ ! -L "$f" ] || return 0
 
   fdir="$(physical "$(dirname "$f")")" || return 0
