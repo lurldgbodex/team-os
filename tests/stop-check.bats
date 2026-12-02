@@ -354,6 +354,16 @@ LIST
   [ "$n" -eq 1 ]
 }
 
+@test "a claim for the edit still in use is refreshed, not pruned and repeated" {
+  local d="$CLAUDE_HOME/team-os/stop-check"
+  mkdir -p "$d"; : > "$d/s1.e1"
+  touch -t 202001010000 "$d/s1.e1"
+  add_edit 1 e1 src/x.go
+  run stop
+  silent
+  [ -f "$d/s1.e1" ] && [ -z "$(find "$d" -name s1.e1 -mtime +1)" ]
+}
+
 @test "old state files are pruned, fresh ones kept" {
   local d="$CLAUDE_HOME/team-os/stop-check"
   mkdir -p "$d"; : > "$d/old"; : > "$d/fresh"

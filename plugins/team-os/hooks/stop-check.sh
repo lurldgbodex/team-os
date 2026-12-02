@@ -211,6 +211,10 @@ main() {
   dir="${CLAUDE_HOME:-$HOME/.claude}/team-os/stop-check"
   claim="$dir/$sid.$id"
   mkdir -p "$dir" || return 0
+  # Touch an existing claim BEFORE pruning: a session resumed after 7 days must
+  # keep its record (else the same edit would be nudged again), and the
+  # refreshed file is then no longer old enough to be pruned.
+  touch -c "$claim"
   find "$dir" -maxdepth 1 -type f -mtime +7 -exec rm -f {} + 2>/dev/null
   # Claim the nudge by creating the file: only one of several simultaneous
   # stops can succeed. If we cannot create it (taken, or the dir is not
