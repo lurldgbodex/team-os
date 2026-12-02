@@ -36,13 +36,16 @@ def found($re; $f): any(match($re; $f); true);
 def same: test("^(.)\\1*$");   # one repeated character: a documentation placeholder
 # password=value and "password": value; the value must look literal. Not literal: a variable,
 # call or env lookup, an identifier chain (a.b or a[0]), a path, a placeholder word, or a plain
-# word with no digit and no symbol (an identifier, not a password).
+# word with no digit and no symbol (an identifier, not a password). A JWT shape is always literal.
+def elem: "(?:\\.(?:[A-Za-z_]+|[0-9]+)|\\[(?:\"[^\"]*\"|\u0027[^\u0027]*\u0027|[0-9]+)\\])";
+def chain: test("^[A-Za-z_]+(?:" + elem + ")+$") or test("^[A-Za-z_]+(?:" + elem + ")*\\[$");
 def literal($re): any(match($re; "gi") | .captures[0].string | sub("[;,)]+$"; "");
-  (test("^[$<{%*(\\[]") or contains("(") or test("^(?:process\\.env|os\\.environ)") or test("^(.)\\1*$")
-   or test("^[A-Za-z_$][A-Za-z0-9_$]*(?:\\.[A-Za-z_$][A-Za-z0-9_$]*|\\[.*)+$")
+  test("^eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.") or
+  ((test("^[$<{%*(\\[]") or contains("(") or test("^(.)\\1*$")
+   or chain
    or test("^(?:/|\\./|~/)")
    or test("your|example|placeholder|redacted|changeme"; "i")
-   or test("^[A-Za-z_.-]*$")) | not);
+   or test("^[A-Za-z_.-]*$")) | not));
 def joined: if length < 2 then join("")
   elif length == 2 then join(" and ")
   else (.[:-1] | join(", ")) + " and " + .[-1] end;

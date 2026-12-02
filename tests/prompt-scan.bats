@@ -284,3 +284,19 @@ AWS() { printf 'AKIA%s%s' "$(rep Q 8)" "$(rep 4 8)"; }
     'pass''word_hash = user.pass''word_hash' \
     'the secret_access_key is stored elsewhere, see the wiki page'
 }
+
+@test "identifier chains are code, but dotted tokens, JWTs and glued indexes are still blocked" {
+  each_blocked \
+    'sec''ret=abc.DEF123ghi' \
+    'pass''word=Ab1.Cd2.Ef3.Gh4' \
+    "sec""ret=eyJ$(rep a 20).eyJ$(rep b 20).$(rep c 20)" \
+    'pass''word=abc[0]Qwerty99'
+  each_silent \
+    'pass''word = request.form["pass''word"]' \
+    'pass''word = self.pass''word_hash_value' \
+    'const sec''ret = this.config.secretKey;' \
+    'pass''word=args.pass''word' \
+    "sec""ret=os.environ['APP_SECRET']" \
+    'pass''word=cfg.db[0].pass''word' \
+    'sec''ret=settings.SECRET_KEY'
+}
