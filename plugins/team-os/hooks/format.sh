@@ -36,9 +36,9 @@ report() {
 # A realpath-style alias, as in stop-check.sh: the physical path of a directory.
 physical() { (cd "$1" && pwd -P); }
 
-# The value of the first "Format on edit:" line of file $1, lower-cased (fails
-# if there is none). The label is case-insensitive; a list marker, ** bold and
-# `backticks` around the value are fine.
+# The value of the first "Format on edit:" line of file $1, lower-cased and
+# without blanks (fails if there is none). The label is case-insensitive; a
+# list marker, ** bold and `backticks` around the value are fine.
 format_value() {
   local line
   line="$(grep -i -m1 -E '^[[:space:]]*([-*+][[:space:]]+)?(\*\*)?format on edit(\*\*)?:' "$1")" || return 1
@@ -81,6 +81,9 @@ main() {
   [ -n "$f" ] || return 0
   case "$f" in /*) ;; *) f="${cwd:-$PWD}/$f" ;; esac
   [ -f "$f" ] || return 0
+  # A symlink could point outside the repo whose markers we check; the
+  # formatter would then rewrite a file elsewhere. Never follow one.
+  [ ! -L "$f" ] || return 0
 
   fdir="$(physical "$(dirname "$f")")" || return 0
   top="$(git -C "$fdir" rev-parse --show-toplevel 2>/dev/null)" || return 0
@@ -88,7 +91,9 @@ main() {
   [ ! -e "$top/.team-os-no-format" ] || return 0
   for name in CLAUDE.md AGENTS.md; do
     [ -f "$top/$name" ] && v="$(format_value "$top/$name")" || continue
-    [ "$v" != off ] || return 0
+    # "off" may be followed by a comment or punctuation ("off # noisy"), not by
+    # more letters ("offline").
+    case "$v" in off | off[!a-z0-9]*) return 0 ;; esac
     break   # the first file with the line decides
   done
 

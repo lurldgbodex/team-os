@@ -222,6 +222,32 @@ ran() { [ "$status" -eq 0 ] && [ -z "$output" ] && [ "$(calls)" -eq 1 ]; }
   edit "$R"; silent
 }
 
+@test "a symlinked file is never formatted, even one pointing outside the repo" {
+  mk go.mod a.go
+  mkdir -p "$W/outside"; echo x > "$W/outside/o.go"
+  ln -s "$W/outside/o.go" "$R/link.go"; ln -s "$R/a.go" "$R/inside.go"
+  edit "$R/link.go"; silent
+  edit "$R/inside.go"; silent
+  [ "$(cat "$W/outside/o.go")" = x ]
+}
+
+@test "opt-out: off may be followed by a comment or punctuation, but not more letters" {
+  mk go.mod a.go
+  local l
+  for l in 'Format on edit: off # noisy diffs' 'Format on edit: off.' 'Format on edit: `off` (see #12)'; do
+    printf '%s\n' "$l" > "$R/CLAUDE.md"; edit "$R/a.go"; silent || { echo "not off: $l"; return 1; }
+  done
+  printf 'Format on edit: offline\n' > "$R/CLAUDE.md"; edit "$R/a.go"; [ "$(calls)" -eq 1 ]
+}
+
+@test "the temp file is removed, after success and after a failure" {
+  mk go.mod a.go
+  mkdir -p "$W/tmp"
+  TMPDIR="$W/tmp" edit "$R/a.go"
+  TMPDIR="$W/tmp" STUB_MODE=fail STUB_RC=2 STUB_MSG=bad edit "$R/a.go"
+  [ "$(calls)" -eq 2 ] && [ -z "$(ls -A "$W/tmp")" ]
+}
+
 @test "silent exit 0 for invalid stdin and when jq is missing" {
   local s
   mk go.mod a.go
