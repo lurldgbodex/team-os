@@ -322,10 +322,36 @@ LIST
   run stop; nudged
 }
 
-@test "the state file holds only the edit id" {
+@test "the claim file is named session.edit and is empty" {
   add_edit 1 toolu_9 src/x.go
   run stop
-  [ "$(cat "$CLAUDE_HOME/team-os/stop-check/s1")" = toolu_9 ]
+  nudged
+  local d="$CLAUDE_HOME/team-os/stop-check"
+  [ -f "$d/s1.toolu_9" ] && [ ! -s "$d/s1.toolu_9" ]
+  [ "$(ls "$d")" = s1.toolu_9 ]
+}
+
+@test "an edit id that is not a plain name is silent" {
+  add_edit 1 'a/../b' src/x.go
+  run stop
+  silent
+  add_edit 2 'x y' src/y.go
+  run stop
+  silent
+  [ ! -e "$CLAUDE_HOME/team-os/b" ] && [ -z "$(ls "$CLAUDE_HOME/team-os/stop-check" 2>/dev/null)" ]
+}
+
+@test "simultaneous stops on one edit give exactly one nudge" {
+  add_edit 1 e1 src/x.go
+  local i n=0
+  for i in 1 2 3 4 5; do
+    stop > "$SANDBOX/out$i" &
+  done
+  wait
+  for i in 1 2 3 4 5; do
+    [ -s "$SANDBOX/out$i" ] && n=$((n + 1))
+  done
+  [ "$n" -eq 1 ]
 }
 
 @test "old state files are pruned, fresh ones kept" {

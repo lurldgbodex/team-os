@@ -16,9 +16,9 @@
 #   3. A "test run" is a Bash command AFTER that edit which runs a known test
 #      command (see test_pattern). Its result is ignored on purpose: a failing
 #      run still counts, judging results is not this hook's job.
-#   4. If there is no test run, nudge, but only once per edit: the id of the
-#      last edit is saved per session, so a second stop on the same edit is
-#      silent.
+#   4. If there is no test run, nudge, but only once per edit: the nudge is
+#      claimed by creating an empty file named <session_id>.<edit id>, so a
+#      second stop on the same edit (even a simultaneous one) is silent.
 #
 # The test-command match is a modest pattern, not a shell parser (guard.sh
 # explains why we avoid parsers). It looks at command position (start, a line,
@@ -152,7 +152,7 @@ physical() { (cd "$1" && pwd -P); }
 
 main() {
   command -v jq >/dev/null 2>&1 || return 0
-  local input sid tp cwd base top phys pbase suffix ch roots excl rc f idx res id tested dir
+  local input sid tp cwd base top phys pbase suffix ch roots excl rc f idx res id tested dir claim
   input="$(cat)"
   printf '%s' "$input" | jq -e 'type == "object"' >/dev/null || return 0
   printf '%s' "$input" | jq -e '.stop_hook_active == true' >/dev/null && return 0
@@ -206,13 +206,16 @@ main() {
   { IFS= read -r id; IFS= read -r tested; } <<< "$res"
   [ -n "$id" ] && [ "$tested" = "false" ] || return 0
 
+  # The id names a file too (same rule as the session id).
+  [[ "$id" =~ ^[A-Za-z0-9_-]+$ ]] || return 0
   dir="${CLAUDE_HOME:-$HOME/.claude}/team-os/stop-check"
-  [ "$(cat "$dir/$sid" 2>/dev/null)" = "$id" ] && return 0
+  claim="$dir/$sid.$id"
   mkdir -p "$dir" || return 0
   find "$dir" -maxdepth 1 -type f -mtime +7 -exec rm -f {} + 2>/dev/null
-  # Write first: if we cannot remember the nudge we must not give it, or it
-  # could repeat on every stop.
-  printf '%s\n' "$id" > "$dir/$sid" || return 0
+  # Claim the nudge by creating the file: only one of several simultaneous
+  # stops can succeed. If we cannot create it (taken, or the dir is not
+  # writable) we must not nudge, or it could repeat on every stop.
+  ( set -o noclobber; : > "$claim" ) || return 0
   nudge
 }
 
