@@ -71,6 +71,19 @@ fixture_page() {
   [[ "$output" != *"last verified"* ]]
 }
 
+@test "a page verified in the future fails and is named" {
+  fixture_page "Last verified: 2026-12-10 by @x"
+  run hygiene
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"date in the future (2026-12-10)"*"page.md"* ]]
+}
+
+@test "a page verified tomorrow (under a day ahead) still passes" {
+  fixture_page "Last verified: 2026-12-02 by @x"
+  run hygiene
+  [ "$status" -eq 0 ]
+}
+
 @test "a non-numeric TEAM_OS_STALE_DAYS fails" {
   fixture_page "Last verified: 2026-11-21 by @x"
   TEAM_OS_STALE_DAYS=abc run hygiene

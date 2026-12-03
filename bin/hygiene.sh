@@ -92,7 +92,12 @@ for f in "$ROOT"/plugins/team-os/knowledge/*.md; do
     continue
   fi
   [ "$check_age" -eq 1 ] || continue
+  # Integer division truncates toward zero, so a date less than a day ahead (local date east of UTC) gives 0 and passes.
   age=$(( (now - epoch) / 86400 ))
+  if [ "$age" -lt 0 ]; then
+    bad "knowledge page has a 'Last verified' date in the future ($d): $rel"
+    continue
+  fi
   if [ "$age" -gt "$stale_days" ]; then
     printf '! %s\n' "knowledge page last verified $d ($age days ago, over $stale_days): $rel" >&2
   fi
