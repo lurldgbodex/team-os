@@ -118,6 +118,20 @@ fixture_page() {
   [ "$status" -eq 0 ]
 }
 
+@test "template: true in the body of a page with no frontmatter does not exempt it" {
+  fixture_page $'# Page\n\ntemplate: true'
+  run hygiene
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"no 'Last verified"*"page.md"* ]]
+}
+
+@test "template: true in the body of a page whose frontmatter lacks it does not exempt it" {
+  fixture_page $'---\nrepos: [a/b]\n---\n# Page\n\ntemplate: true'
+  run hygiene
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"no 'Last verified"*"page.md"* ]]
+}
+
 @test "the real knowledge folder passes" {
   # 1796299200 = 2026-12-03T12:00:00Z
   TEAM_OS_NOW=1796299200 run hygiene
