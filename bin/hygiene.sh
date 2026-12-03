@@ -81,7 +81,8 @@ for f in "$ROOT"/plugins/team-os/knowledge/*.md; do
      && awk 'NR>1 && /^---$/ {exit} NR>1 && /^template: true$/ {found=1} END {exit !found}' "$f"; then
     continue
   fi
-  line="$(grep -E -m1 '^Last verified: [0-9]{4}-[0-9]{2}-[0-9]{2} by [^[:space:]]' "$f")"
+  # First matching line outside ``` fenced code blocks (no {n} intervals or [:classes:]: old BSD/mawk awk lacks them).
+  line="$(awk '/^```/ {fence = !fence; next} !fence && /^Last verified: [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] by [^ \t]/ {print; exit}' "$f")"
   if [ -z "$line" ]; then
     bad "knowledge page has no 'Last verified: YYYY-MM-DD by <owner>' line: $rel"
     continue

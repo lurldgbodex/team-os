@@ -84,6 +84,20 @@ fixture_page() {
   [ "$status" -eq 0 ]
 }
 
+@test "a Last verified line only inside a code block fails" {
+  fixture_page $'# Page\n\n```\nLast verified: 2026-11-21 by @x\n```'
+  run hygiene
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"no 'Last verified"*"page.md"* ]]
+}
+
+@test "the Last verified line outside a code block is the one used" {
+  fixture_page $'# Page\n\n```\nLast verified: 2026-01-01 by @x\n```\n\nLast verified: 2026-11-21 by @x'
+  run hygiene
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"last verified"* ]]
+}
+
 @test "a non-numeric TEAM_OS_STALE_DAYS fails" {
   fixture_page "Last verified: 2026-11-21 by @x"
   TEAM_OS_STALE_DAYS=abc run hygiene
