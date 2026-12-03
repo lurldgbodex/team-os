@@ -1,0 +1,140 @@
+#!/usr/bin/env bats
+
+load test_helper
+
+setup() {
+  setup_sandbox
+  # Fixed clock so the age checks never depend on the real date.
+  # 1796126400 = 2026-12-01T12:00:00Z
+  export TEAM_OS_NOW=1796126400
+  unset TEAM_OS_STALE_DAYS
+  K="$WORK_REPO/plugins/team-os/knowledge"
+}
+teardown() { teardown_sandbox; }
+
+hygiene() { "$WORK_REPO/bin/hygiene.sh"; }
+
+# Replace the knowledge folder with an index plus one page, page.md, holding $1.
+fixture_page() {
+  rm -rf "$K"
+  mkdir -p "$K"
+  printf '# Index\n\n| `page.md` | test |\n' > "$K/index.md"
+  printf '%s\n' "$1" > "$K/page.md"
+}
+
+@test "a page without a Last verified line fails and is named" {
+  fixture_page "# Page"
+  run hygiene
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"no 'Last verified"*"page.md"* ]]
+}
+
+@test "a malformed Last verified line fails" {
+  fixture_page "Last verified: TODO"
+  run hygiene
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"page.md"* ]]
+}
+
+@test "an invalid Last verified date fails" {
+  fixture_page "Last verified: 2026-13-45 by @x"
+  run hygiene
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"invalid"*"page.md"* ]]
+}
+
+@test "a page verified 122 days ago passes with a warning" {
+  fixture_page "Last verified: 2026-08-01 by @x"
+  run hygiene
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"last verified 2026-08-01 (122 days ago, over 90)"*"page.md"* ]]
+}
+
+@test "a page verified 10 days ago passes without a warning" {
+  fixture_page "Last verified: 2026-11-21 by @x"
+  run hygiene
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"last verified"* ]]
+}
+
+@test "a page verified exactly 90 days ago is not stale" {
+  fixture_page "Last verified: 2026-09-02 by @x"
+  run hygiene
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"last verified"* ]]
+}
+
+@test "TEAM_OS_STALE_DAYS raises the threshold" {
+  fixture_page "Last verified: 2026-08-01 by @x"
+  TEAM_OS_STALE_DAYS=200 run hygiene
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"last verified"* ]]
+}
+
+@test "a page verified in the future fails and is named" {
+  fixture_page "Last verified: 2026-12-10 by @x"
+  run hygiene
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"date in the future (2026-12-10)"*"page.md"* ]]
+}
+
+@test "a page verified tomorrow (under a day ahead) still passes" {
+  fixture_page "Last verified: 2026-12-02 by @x"
+  run hygiene
+  [ "$status" -eq 0 ]
+}
+
+@test "a Last verified line only inside a code block fails" {
+  fixture_page $'# Page\n\n```\nLast verified: 2026-11-21 by @x\n```'
+  run hygiene
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"no 'Last verified"*"page.md"* ]]
+}
+
+@test "the Last verified line outside a code block is the one used" {
+  fixture_page $'# Page\n\n```\nLast verified: 2026-01-01 by @x\n```\n\nLast verified: 2026-11-21 by @x'
+  run hygiene
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"last verified"* ]]
+}
+
+@test "a non-numeric TEAM_OS_STALE_DAYS fails" {
+  fixture_page "Last verified: 2026-11-21 by @x"
+  TEAM_OS_STALE_DAYS=abc run hygiene
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"TEAM_OS_STALE_DAYS must be a whole number of days: abc"* ]]
+}
+
+@test "a non-numeric TEAM_OS_NOW fails cleanly" {
+  fixture_page "Last verified: 2026-11-21 by @x"
+  TEAM_OS_NOW=soon run hygiene
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"TEAM_OS_NOW must be epoch seconds: soon"* ]]
+}
+
+@test "a template page needs no Last verified line" {
+  fixture_page $'---\ntemplate: true\n---\n# Template'
+  run hygiene
+  [ "$status" -eq 0 ]
+}
+
+@test "template: true in the body of a page with no frontmatter does not exempt it" {
+  fixture_page $'# Page\n\ntemplate: true'
+  run hygiene
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"no 'Last verified"*"page.md"* ]]
+}
+
+@test "template: true in the body of a page whose frontmatter lacks it does not exempt it" {
+  fixture_page $'---\nrepos: [a/b]\n---\n# Page\n\ntemplate: true'
+  run hygiene
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"no 'Last verified"*"page.md"* ]]
+}
+
+@test "the real knowledge folder passes" {
+  # 1796299200 = 2026-12-03T12:00:00Z
+  TEAM_OS_NOW=1796299200 run hygiene
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"last verified"* ]]
+}

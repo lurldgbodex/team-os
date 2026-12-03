@@ -17,6 +17,7 @@ Read this file first. Open only the documents that match the question.
 1. Create one markdown file per project or topic in this folder.
 2. Start a project page with frontmatter `repos: [owner/repo, ...]` listing every repo it covers, so the librarian and session start can match it to the repo you are in.
 3. Add one row to the table above saying **when** to read it.
-4. Open a pull request. Merging to the main branch delivers it to everyone on their next `git pull`.
+4. Add a line `Last verified: YYYY-MM-DD by <owner>` (for example `Last verified: 2026-12-03 by @lurldgbodex`) and update it whenever you re-check the page. `bin/hygiene.sh` fails a page without it and warns when it is older than the stale threshold of 90 days (`TEAM_OS_STALE_DAYS` changes it). Template pages (frontmatter `template: true`, such as `example-service.md`) are exempt.
+5. Open a pull request. Merging to the main branch delivers it to everyone on their next `git pull`.
 
-Keep facts short and checkable. Say who owns each fact and when it was last verified.
+Keep facts short and checkable. Say who owns each fact.

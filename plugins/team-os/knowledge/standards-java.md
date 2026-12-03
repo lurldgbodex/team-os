@@ -35,3 +35,5 @@ Applies when the repo root has `pom.xml`, `build.gradle` or `build.gradle.kts`, 
 - Keep versions in one place: a BOM, `dependencyManagement` or a Gradle version catalog.
 - Build with the wrapper (`mvnw` or `gradlew`), never a locally installed tool.
 - Do not add a dependency for something the JDK already provides.
+
+Last verified: 2026-12-03 by @lurldgbodex
