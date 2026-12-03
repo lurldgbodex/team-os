@@ -78,6 +78,13 @@ fixture_page() {
   [[ "$output" == *"TEAM_OS_STALE_DAYS must be a whole number of days: abc"* ]]
 }
 
+@test "a non-numeric TEAM_OS_NOW fails cleanly" {
+  fixture_page "Last verified: 2026-11-21 by @x"
+  TEAM_OS_NOW=soon run hygiene
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"TEAM_OS_NOW must be epoch seconds: soon"* ]]
+}
+
 @test "a template page needs no Last verified line" {
   fixture_page $'---\ntemplate: true\n---\n# Template'
   run hygiene

@@ -56,15 +56,21 @@ check_age=1
 case "$stale_days" in
   ''|*[!0-9]*) bad "TEAM_OS_STALE_DAYS must be a whole number of days: $stale_days"; check_age=0 ;;
 esac
-# Print the UTC-midnight epoch for a YYYY-MM-DD date (GNU date, then BSD date); fail if invalid.
+case "$now" in
+  ''|*[!0-9]*) bad "TEAM_OS_NOW must be epoch seconds: $now"; check_age=0 ;;
+esac
+# Print the UTC-midnight epoch for a YYYY-MM-DD date (BSD date, then GNU date); fail if invalid.
+# BSD goes first: GNU date has no -j, but on BSD -d sets the kernel DST value instead of parsing.
 date_epoch() {
-  date -u -d "$1" +%s 2>/dev/null && return 0
   local e
   # BSD date fills unparsed fields with the current time, so give it midnight explicitly.
-  e="$(date -u -j -f '%Y-%m-%d %H:%M:%S' "$1 00:00:00" +%s 2>/dev/null)" || return 1
-  # BSD date silently normalises invalid dates (2026-13-45), so round-trip to check.
-  [ "$(date -u -j -r "$e" +%Y-%m-%d 2>/dev/null)" = "$1" ] || return 1
-  printf '%s\n' "$e"
+  if e="$(date -u -j -f '%Y-%m-%d %H:%M:%S' "$1 00:00:00" +%s 2>/dev/null)"; then
+    # BSD date silently normalises invalid dates (2026-13-45), so round-trip to check.
+    [ "$(date -u -j -r "$e" +%Y-%m-%d 2>/dev/null)" = "$1" ] || return 1
+    printf '%s\n' "$e"
+    return 0
+  fi
+  date -u -d "$1" +%s 2>/dev/null
 }
 for f in "$ROOT"/plugins/team-os/knowledge/*.md; do
   b="$(basename "$f")"
