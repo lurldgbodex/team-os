@@ -36,3 +36,5 @@ Applies when the repo has `go.mod`.
 - Run `go mod tidy` and commit `go.mod` and `go.sum` together.
 - Prefer the standard library. Add a module only when it saves real work.
 - Do not commit `replace` directives, except for a module inside the same repo.
+
+Last verified: 2026-12-03 by @lurldgbodex

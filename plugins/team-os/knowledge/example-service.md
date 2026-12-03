@@ -1,5 +1,6 @@
 ---
 repos: [<owner>/<repo>]   # TODO: every repo this page covers
+template: true
 ---
 # Example service (template, replace with a real project)
 
@@ -41,4 +42,4 @@ TODO: install, run, test commands
 
 ## Last verified
 
-TODO: date and who verified it.
+Last verified: YYYY-MM-DD by <owner>   (TODO: replace when you check this page)

@@ -36,3 +36,5 @@ Applies when the repo has `tsconfig.json`, or `typescript` in `package.json`.
 - Commit the lockfile. Use one package manager per repo.
 - Do not add a dependency for a trivial helper. Write it, or use the platform.
 - Put tooling in `devDependencies`, not `dependencies`.
+
+Last verified: 2026-12-03 by @lurldgbodex

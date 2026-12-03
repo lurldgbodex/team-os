@@ -35,3 +35,5 @@ Applies when the repo has a `pubspec.yaml` with a `flutter` dependency.
 - Use caret constraints (`^x.y.z`) in `pubspec.yaml`, never `any`. The committed lockfile gives reproducible builds.
 - Commit `pubspec.lock` for apps. Do not commit it for packages.
 - Run `flutter pub upgrade` deliberately, in its own pull request.
+
+Last verified: 2026-12-03 by @lurldgbodex

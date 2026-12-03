@@ -40,3 +40,5 @@ They never override the Security basics below, the rules against reading `.env` 
 - Validate all external input. Never build queries by string concatenation.
 - Least privilege for tokens and roles.
 - Never run commands against production from a local session.
+
+Last verified: 2026-12-03 by @lurldgbodex

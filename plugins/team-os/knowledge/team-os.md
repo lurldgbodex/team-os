@@ -22,3 +22,5 @@ Team OS is a Claude Code plugin distributed from a git repository.
 ## Removing it
 
 `./uninstall.sh` reverts everything Team OS changed. The personal notes folder is kept.
+
+Last verified: 2026-12-03 by @lurldgbodex

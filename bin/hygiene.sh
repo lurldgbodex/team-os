@@ -2,6 +2,8 @@
 # Repo hygiene check: run before every pull request (and in CI).
 # Fails if any JSON is invalid, a script is not executable or does not parse,
 # a policy rule is missing its explanation, or an agent/skill lacks frontmatter.
+# Also fails if a knowledge page has no 'Last verified' line, and warns (does not fail)
+# when that date is older than TEAM_OS_STALE_DAYS (default 90).
 
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -45,6 +47,50 @@ done
 pv="$(jq -r .version "$ROOT/plugins/team-os/.claude-plugin/plugin.json")"
 mv="$(jq -r '.plugins[0].version' "$ROOT/.claude-plugin/marketplace.json")"
 [ "$pv" = "$mv" ] || bad "plugin.json version ($pv) != marketplace.json version ($mv)"
+
+# 7. Knowledge pages say when they were last verified; warn when that is stale
+# TEAM_OS_NOW (epoch seconds) and TEAM_OS_STALE_DAYS override the clock and the threshold.
+now="${TEAM_OS_NOW:-$(date +%s)}"
+stale_days="${TEAM_OS_STALE_DAYS:-90}"
+check_age=1
+case "$stale_days" in
+  ''|*[!0-9]*) bad "TEAM_OS_STALE_DAYS must be a whole number of days: $stale_days"; check_age=0 ;;
+esac
+# Print the UTC-midnight epoch for a YYYY-MM-DD date (GNU date, then BSD date); fail if invalid.
+date_epoch() {
+  date -u -d "$1" +%s 2>/dev/null && return 0
+  local e
+  # BSD date fills unparsed fields with the current time, so give it midnight explicitly.
+  e="$(date -u -j -f '%Y-%m-%d %H:%M:%S' "$1 00:00:00" +%s 2>/dev/null)" || return 1
+  # BSD date silently normalises invalid dates (2026-13-45), so round-trip to check.
+  [ "$(date -u -j -r "$e" +%Y-%m-%d 2>/dev/null)" = "$1" ] || return 1
+  printf '%s\n' "$e"
+}
+for f in "$ROOT"/plugins/team-os/knowledge/*.md; do
+  b="$(basename "$f")"
+  [ "$b" = "index.md" ] && continue
+  rel="${f#"$ROOT"/}"
+  # Template pages (frontmatter has `template: true`) are exempt.
+  if [ "$(head -1 "$f")" = "---" ] \
+     && awk 'NR>1 && /^---$/ {exit} NR>1 && /^template: true$/ {found=1} END {exit !found}' "$f"; then
+    continue
+  fi
+  line="$(grep -E -m1 '^Last verified: [0-9]{4}-[0-9]{2}-[0-9]{2} by [^[:space:]]' "$f")"
+  if [ -z "$line" ]; then
+    bad "knowledge page has no 'Last verified: YYYY-MM-DD by <owner>' line: $rel"
+    continue
+  fi
+  d="${line#Last verified: }"; d="${d%% *}"
+  if ! epoch="$(date_epoch "$d")"; then
+    bad "knowledge page has an invalid 'Last verified' date ($d): $rel"
+    continue
+  fi
+  [ "$check_age" -eq 1 ] || continue
+  age=$(( (now - epoch) / 86400 ))
+  if [ "$age" -gt "$stale_days" ]; then
+    printf '! %s\n' "knowledge page last verified $d ($age days ago, over $stale_days): $rel" >&2
+  fi
+done
 
 [ "$fail" -eq 0 ] && echo "✓ hygiene check passed"
 exit "$fail"
