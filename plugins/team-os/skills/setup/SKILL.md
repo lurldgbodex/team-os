@@ -26,6 +26,7 @@ Then give the one-minute tour:
 - `/team-os:create-ticket <description>` drafts a GitHub issue and creates it once you approve.
 - `/team-os:implement-ticket 42` takes issue #42 to a draft PR that closes it.
 - `/team-os:review-pr 57` reviews pull request #57 and can post the findings as a review.
+- `/team-os:address-review 57` works through the review comments on your PR #57: lists them with a proposed action, fixes what you approve one commit per comment, and drafts replies. Nothing is pushed or posted until you say so.
 - `/team-os:onboard-repo` drafts a knowledge page for the repo you are in, from what is actually in it, and saves it to your personal notes once you approve. Session start suggests it when no knowledge page lists the repo you are in.
 - `/team-os:stats` shows how often the guard blocked something and how many of your PRs close an issue.
 - Dangerous actions (reading `.env`, force pushes, piped installers, `rm -rf ~`, `kubectl` on a prod context) are blocked with a reason.
