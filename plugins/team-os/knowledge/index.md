@@ -11,6 +11,7 @@ Read this file first. Open only the documents that match the question.
 | `standards-typescript.md` | Questions about TypeScript standards, or writing or reviewing TypeScript code (repo has `tsconfig.json` or `typescript` in `package.json`). Read with `standards.md` |
 | `example-service.md` | You need a model of what a project knowledge page should contain (replace with your real projects) |
 | `team-os.md` | Questions about how Team OS itself works: agents, hooks, rules, updates |
+| `zz-e2e-widgets.md` | E2E test of /team-os:contribute; delete |
 
 ## How to add knowledge
 
