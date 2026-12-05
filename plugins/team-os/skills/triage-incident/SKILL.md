@@ -64,7 +64,7 @@ Try to make the failure happen with a command, smallest first: the single failin
 
 ## 4. Write the findings
 
-Always use this shape, and fill every heading. Never leave out a section; say "unknown" and why instead.
+Always use this shape, and fill every heading. Never leave out a section; say "unknown" and why instead. This includes runs that stop early (a run still in progress, a cancelled or timed-out run, a production-only failure): write the findings with what you have, and say in Reproduction why you stopped.
 
 ```
 ## Symptom
