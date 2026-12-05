@@ -14,6 +14,19 @@ teardown() { teardown_sandbox; }
 
 hygiene() { "$WORK_REPO/bin/hygiene.sh"; }
 
+# Epoch seconds for midday UTC on the newest 'Last verified' date in the knowledge folder, matched
+# as bin/hygiene.sh matches it (index.md skipped, ``` fences ignored). Never reads the real clock.
+newest_verified_now() {
+  local f d newest=""
+  for f in "$K"/*.md; do
+    [ "$(basename "$f")" = "index.md" ] && continue
+    d="$(awk '/^```/ {fence = !fence; next} !fence && /^Last verified: [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] by [^ \t]/ {print $3; exit}' "$f")"
+    if [[ "$d" > "$newest" ]]; then newest="$d"; fi
+  done
+  [ -n "$newest" ] || { echo "no 'Last verified' date found in $K" >&2; return 1; }
+  jq -n --arg d "$newest" '$d + "T12:00:00Z" | fromdateiso8601'
+}
+
 # Replace the knowledge folder with an index plus one page, page.md, holding $1.
 fixture_page() {
   rm -rf "$K"
@@ -133,8 +146,18 @@ fixture_page() {
 }
 
 @test "the real knowledge folder passes" {
-  # 1796299200 = 2026-12-03T12:00:00Z
-  TEAM_OS_NOW=1796299200 run hygiene
+  # Pinned to the newest page's date, so re-verifying a page can never put it in the future.
+  now="$(newest_verified_now)"
+  TEAM_OS_NOW="$now" run hygiene
   [ "$status" -eq 0 ]
   [[ "$output" != *"last verified"* ]]
+}
+
+@test "a real page verified after the last pinned date still passes" {
+  printf '# Later page\n\nLast verified: 2030-01-01 by @someone\n' > "$K/later-page.md"
+  printf '| `later-page.md` | test |\n' >> "$K/index.md"
+  now="$(newest_verified_now)"
+  [ "$now" -eq 1893499200 ]  # 2030-01-01T12:00:00Z
+  TEAM_OS_NOW="$now" run hygiene
+  [ "$status" -eq 0 ]
 }
