@@ -12,8 +12,9 @@ This skill turns one personal note into a draft pull request to the Team OS repo
 
 ## 1. Find the note
 
-- Look only in `~/.claude/team-os/personal/`. With a path, use that file. With a topic, Grep the folder case-insensitively for it (file names and contents), plus `repos:` frontmatter if the topic is an `owner/repo`.
-- If several notes match, list them and ask which one. If none match, say so and stop.
+- Look only in `~/.claude/team-os/personal/`. With a path, use that file. With a topic, Grep the folder case-insensitively for it with `output_mode: files_with_matches` (file names only, never matching lines: a note is not read before step 2 scans it), plus `repos:` frontmatter if the topic is an `owner/repo`.
+- If several notes match, list their file names and ask which one. If none match, say so and stop.
+- Use the note's absolute path from here on (`$HOME/...`, not `~`: a quoted `~` does not expand).
 
 ## 2. Scan for secrets first
 
@@ -24,10 +25,10 @@ S="${CLAUDE_PLUGIN_ROOT}/hooks/prompt-scan.sh"
 scan() { jq -Rs '{prompt: gsub("\\[allow-secret\\]"; ""; "i")}' | "$S" | jq -rs '.[0].decision // "clean"'; }
 # The scanner fails open, so prove it blocks a known fake key before trusting a "clean".
 [ "$(printf -- '-----BEGIN RSA PRIV%s KEY-----\n' ATE | scan)" = block ] || { echo "scanner not working"; exit 1; }
-scan < "<note path>"
+scan < "<absolute note path>"
 ```
 
-- `block`: **stop.** Say the note looks like it contains a secret (the scanner's reason names only the kind; never print the value). Tell the engineer to remove it from the personal note and run the skill again. There is no override: `[allow-secret]` is stripped before the scan.
+- `block`: **stop.** Say the note looks like it contains a secret, naming only the kind if you can tell, never any part of the value. Tell the engineer to remove it from the personal note and run the skill again. There is no override: `[allow-secret]` is stripped before the scan.
 - `scanner not working`, or any output other than `clean`: stop and say the scan could not run. Do not continue unscanned.
 - `clean`: read the note and go on.
 
@@ -38,43 +39,60 @@ Draft the shared version. Remove:
 - Personal data: email addresses, phone numbers, names of people who are not named owners (keep `@github-handles` used as owners).
 - Anything true only on this laptop: home-folder paths, local hostnames, personal aliases, private scratch notes and to-dos.
 - Internal hostnames, IPs, account ids and URLs that are not already in the shared knowledge or the repo the note is about.
-- The `Proposed index row` heading and its row (from `/team-os:onboard-repo`): use that row in step 4 instead.
+- The `Proposed index row` heading and its row (from `/team-os:onboard-repo`): use that row in step 5 instead.
 
 Keep the facts, their owners and the `repos:` frontmatter. Do not add facts the note does not have. If cleaning would remove most of the note, say so and ask whether it is worth sharing.
 
-## 4. Pick the target and draft the index row
+## 4. Find the Team OS repo and base
 
-The shared folder is `${CLAUDE_PLUGIN_ROOT}/knowledge/`. Read its `index.md`.
+- The Team OS checkout is `REPO_DIR` from `~/.claude/team-os/config.env`. Read it with `sed -n 's/^REPO_DIR=//p'`; do not source the file. If it is empty or `[ -d "$REPO_DIR/.git" ]` fails (the value may be shell-escaped), use the repo root two levels above `${CLAUDE_PLUGIN_ROOT}` instead.
+- Confirm the base branch with the engineer (usually the default branch, `git -C "$REPO_DIR" symbolic-ref --short refs/remotes/origin/HEAD`).
+- Run `git -C "$REPO_DIR" fetch origin <base>`. From here on read shared knowledge from the base, not the checkout, which may be behind or on another branch: `git -C "$REPO_DIR" show origin/<base>:plugins/team-os/knowledge/index.md` (and `git -C "$REPO_DIR" ls-tree --name-only origin/<base> plugins/team-os/knowledge/` for the file list).
+
+## 5. Pick the target and draft the index row
 
 - If a shared page's `repos:` lists the same `owner/repo`, or a page already covers the topic (for example a Go convention belongs in `standards-go.md`), propose **updating that page** and draft the change as a diff. Never create a second page for the same repo.
 - Otherwise propose a **new page** `<slug>.md` (lowercase, hyphens; not an existing file name). A project page starts with `repos: [owner/repo, ...]` frontmatter.
-- The page must end with `Last verified: <today, YYYY-MM-DD> by @<login>` (login from `gh api user --jq .login`), outside any code block. `bin/hygiene.sh` fails a page without it. Only write today's date if the engineer confirms the facts are still true; otherwise keep the note's own date.
+- The page must have a line `Last verified: YYYY-MM-DD by @<login>` (login from `gh api user --jq .login`), outside any code block; `bin/hygiene.sh` fails a page without it. Ask the engineer whether they have checked the facts:
+  - Yes: use today's date and their login.
+  - No: do not write a verified line for them; ask them to check the facts first. A note drafted by `/team-os:onboard-repo` says "not yet checked by an engineer" under a `## Last verified` heading; that is not a verification, and the heading is replaced by the line above once they have checked.
 - Draft the `index.md` row for a new page: ``| `<slug>.md` | <when to read it> |``. For an updated page, keep its row unless it now answers different questions.
 
 **Show the engineer the cleaned text (or diff), the target file and the index row, and wait for approval or edits.** Nothing has changed yet.
 
-## 5. Branch, write, check, commit
+## 6. Branch, write, check, commit
 
-Work in the Team OS checkout: `REPO_DIR` from `~/.claude/team-os/config.env` (read it with `sed -n 's/^REPO_DIR=//p'`, do not source the file). If it is not set, use the repo root above `${CLAUDE_PLUGIN_ROOT}`. The live plugin loads from this checkout, so you will switch it back in step 6.
+Work in a **separate worktree**, never in `REPO_DIR` itself: the live plugin loads from that checkout, so it must not change branch, and any uncommitted work there stays untouched.
 
-1. Run `git -C "$REPO_DIR" status --porcelain`. If anything is uncommitted, stop and ask; never stash or discard it.
-2. Confirm the base branch with the engineer (usually the repo's default branch, `git -C "$REPO_DIR" symbolic-ref --short refs/remotes/origin/HEAD`). Note the current branch to return to.
-3. With approval: fetch the base and create `docs/<slug>` from `origin/<base>`. If that branch already exists, ask for another name.
-4. Write the approved page (or apply the approved diff) and the index row in `plugins/team-os/knowledge/`. Change nothing else.
-5. Run the step 2 scan again on each file you wrote. On `block`, stop: remove the files you wrote, switch back, delete the branch, and tell the engineer.
-6. Run `"$REPO_DIR/bin/hygiene.sh"` and show its exact output. If it fails because of your files, fix them and re-run. If it fails for a reason unrelated to your files, say so and ask whether to continue.
-7. With approval, commit only your files with a Conventional Commit: `docs(knowledge): add <topic> page` or `docs(knowledge): update <page> with <topic>`.
+1. With approval, create the branch and worktree in one step (if the branch already exists, ask for another slug):
+   ```bash
+   T="$(mktemp -d)"; WT="$T/wt"
+   git -C "$REPO_DIR" worktree add --no-track -b docs/<slug> "$WT" origin/<base>
+   ```
+   Print and note both paths: shell variables do not carry over between commands, so set `T` and `WT` again in each later command.
+2. Write the approved page (or apply the approved diff) and the index row in `"$WT"/plugins/team-os/knowledge/`. Change nothing else.
+3. Run the step 2 scan (the scanner from `${CLAUDE_PLUGIN_ROOT}`) on each file you wrote. On `block`, stop and clean up (step 8).
+4. Run `"$WT/bin/hygiene.sh"` and show its exact output. If it fails because of your files, fix them and re-run. If it fails for a reason unrelated to your files, say so and ask whether to continue.
+5. With approval, commit only your files with a Conventional Commit: `docs(knowledge): add <topic> page` or `docs(knowledge): update <page> with <topic>` (`git -C "$WT" add <files> && git -C "$WT" commit`).
 
-## 6. Push and open a draft pull request
+## 7. Push and open a draft pull request
 
 With approval:
 
-- Push: `git -C "$REPO_DIR" push -u origin docs/<slug>`.
-- Open a **draft** pull request from `$REPO_DIR` to the confirmed base: `gh pr create --draft --base <base> --head docs/<slug>`, titled like the commit. Use the repo's pull request template if it has one. The body says what knowledge is added and why it is team-wide, that it came from a personal note cleaned by `/team-os:contribute`, and the `bin/hygiene.sh` result.
-- Switch the checkout back to the branch it was on: `git -C "$REPO_DIR" switch <original branch>`.
+- Push: `git -C "$WT" push -u origin docs/<slug>`.
+- Write the pull request body to `"$T/pr-body.md"` (outside the worktree) and show it. It says what knowledge is added and why it is team-wide, that it came from a personal note cleaned by `/team-os:contribute`, and the `bin/hygiene.sh` result. Use the repo's pull request template if it has one.
+- Open a **draft** pull request to the confirmed base, titled like the commit: `cd "$WT" && gh pr create --draft --base <base> --head docs/<slug> --title "<commit subject>" --body-file "$T/pr-body.md"`.
 
 Never mark the pull request ready, request reviewers or merge unless the engineer asks for that exact action.
 
-## 7. Report
+## 8. Clean up (every exit after step 6.1)
+
+Run this whether the skill finished, stopped on a secret or failed, so no worktree is left behind:
+
+- Always: `git -C "$REPO_DIR" worktree remove --force "$WT"; rm -rf "$T"`.
+- If the branch was never pushed (stopped or failed before step 7), also delete it: `git -C "$REPO_DIR" branch -D docs/<slug>`. Nothing in `REPO_DIR`'s own working tree or shared pages is touched.
+- If the push worked but `gh pr create` failed, keep the branch and tell the engineer it is pushed without a pull request.
+
+## 9. Report
 
 Give the pull request link, the file(s) it changes and the hygiene result. Say the personal note was kept unchanged: personal notes override the shared page, so once the pull request is merged the engineer may want to delete or trim the note so the two do not drift.
