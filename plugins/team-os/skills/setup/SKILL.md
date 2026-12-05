@@ -29,6 +29,7 @@ Then give the one-minute tour:
 - `/team-os:address-review 57` works through the review comments on your PR #57: lists them with a proposed action, fixes what you approve one commit per comment, and drafts replies. Nothing is pushed or posted until you say so.
 - `/team-os:onboard-repo` drafts a knowledge page for the repo you are in, from what is actually in it, and saves it to your personal notes once you approve. Session start suggests it when no knowledge page lists the repo you are in.
 - `/team-os:contribute <note>` proposes one of your personal notes to the shared knowledge: it strips personal and secret content, then opens a draft PR once you approve.
+- `/team-os:triage-incident <CI run URL, stack trace or issue>` investigates a failure before anyone fixes it: evidence, a local reproduction, the likely cause with a confidence level, then an optional ticket. It changes no code.
 - `/team-os:stats` shows how often the guard blocked something and how many of your PRs close an issue.
 - Dangerous actions (reading `.env`, force pushes, piped installers, `rm -rf ~`, `kubectl` on a prod context) are blocked with a reason.
 - `gh pr merge` asks for your confirmation first.
