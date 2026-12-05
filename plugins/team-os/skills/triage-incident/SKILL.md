@@ -117,6 +117,6 @@ Run this whenever the skill ends, whether it finished, stopped early or failed, 
 
 Offer the next step, and do nothing more without approval:
 
-- **File it**: run `/team-os:create-ticket` with the scanned findings as its description (all six sections; never put back anything redacted). create-ticket shows its draft and waits for approval before creating the issue. If the findings were edited after the scan, scan them again first: the scratch folder is gone by now, so write them to a new `mktemp -d` folder, run the step 4 snippet on them there, and remove that folder.
+- **File it**: run `/team-os:create-ticket` with the scanned findings as its description (all six sections; never put back anything redacted). create-ticket reshapes them into its own template, shows its draft and waits for approval. Before the issue is created, scan that final draft body: the scratch folder is gone by now, so write it to a new `mktemp -d` folder, run the step 4 snippet and the manual check on it there, and remove that folder.
 - **Fix it**: if an issue already exists (the input was an issue, or the engineer filed one), offer `/team-os:implement-ticket <n>`.
 - **Flaky or not a bug**: say so, and suggest a re-run or closing the report instead of a ticket.
