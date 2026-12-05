@@ -149,19 +149,25 @@ fixture_page() {
   [[ "$output" == *"no 'Last verified"*"page.md"* ]]
 }
 
-@test "the real knowledge folder passes" {
-  # Pinned to the newest page's date, so re-verifying a page can never put it in the future.
+# Run hygiene on the sandbox copy of the real knowledge folder, with the clock pinned to its newest
+# verified date so re-verifying a page can never put it in the future. Both real-folder tests use it.
+run_real_folder_hygiene() {
+  local now
   now="$(newest_verified_now)"
   TEAM_OS_NOW="$now" run hygiene
+}
+
+@test "the real knowledge folder passes" {
+  run_real_folder_hygiene
   [ "$status" -eq 0 ]
   [[ "$output" != *"last verified"* ]]
 }
 
-@test "the real-folder clock follows a page verified later than the others" {
+@test "the real knowledge folder passes with a page verified later than the others" {
   printf '# Later page\n\nLast verified: 2030-01-01 by @someone\n' > "$K/later-page.md"
   printf '| `later-page.md` | test |\n' >> "$K/index.md"
-  now="$(newest_verified_now)"
-  [ "$now" -eq 1893499200 ]  # 2030-01-01T12:00:00Z
-  TEAM_OS_NOW="$now" run hygiene
+  [ "$(newest_verified_now)" -eq 1893499200 ]  # 2030-01-01T12:00:00Z
+  run_real_folder_hygiene
   [ "$status" -eq 0 ]
+  [[ "$output" != *"in the future"* ]]
 }
