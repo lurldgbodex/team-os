@@ -12,7 +12,7 @@ This skill turns one personal note into a draft pull request to the Team OS repo
 
 ## 1. Find the note
 
-- Look only in `~/.claude/team-os/personal/`. With a path, use that file. With a topic, Grep the folder case-insensitively for it with `output_mode: files_with_matches` (file names only, never matching lines: a note is not read before step 2 scans it), plus `repos:` frontmatter if the topic is an `owner/repo`.
+- Look only in `~/.claude/team-os/personal/`. With a path, use that file. With a topic, search the folder case-insensitively for it and list file names only, never matching lines (Grep with `output_mode: files_with_matches`, or `grep -ril` in Bash): a note is not read before step 2 scans it. Include `repos:` frontmatter matches if the topic is an `owner/repo`.
 - If several notes match, list their file names and ask which one. If none match, say so and stop.
 - Use the note's absolute path from here on (`$HOME/...`, not `~`: a quoted `~` does not expand).
 
@@ -46,7 +46,7 @@ Keep the facts, their owners and the `repos:` frontmatter. Do not add facts the 
 ## 4. Find the Team OS repo and base
 
 - The Team OS checkout is `REPO_DIR` from `~/.claude/team-os/config.env`. Read it with `sed -n 's/^REPO_DIR=//p'`; do not source the file. If it is empty or `[ -d "$REPO_DIR/.git" ]` fails (the value may be shell-escaped), use the repo root two levels above `${CLAUDE_PLUGIN_ROOT}` instead.
-- Confirm the base branch with the engineer (usually the default branch, `git -C "$REPO_DIR" symbolic-ref --short refs/remotes/origin/HEAD`).
+- Confirm the base branch with the engineer (usually the default branch: `git -C "$REPO_DIR" symbolic-ref --short refs/remotes/origin/HEAD`, or `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name` run in `REPO_DIR` when `origin/HEAD` is not set).
 - Run `git -C "$REPO_DIR" fetch origin <base>`. From here on read shared knowledge from the base, not the checkout, which may be behind or on another branch: `git -C "$REPO_DIR" show origin/<base>:plugins/team-os/knowledge/index.md` (and `git -C "$REPO_DIR" ls-tree --name-only origin/<base> plugins/team-os/knowledge/` for the file list).
 
 ## 5. Pick the target and draft the index row
