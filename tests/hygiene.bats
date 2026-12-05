@@ -15,11 +15,15 @@ teardown() { teardown_sandbox; }
 hygiene() { "$WORK_REPO/bin/hygiene.sh"; }
 
 # Epoch seconds for midday UTC on the newest 'Last verified' date in the knowledge folder, matched
-# as bin/hygiene.sh matches it (index.md skipped, ``` fences ignored). Never reads the real clock.
+# as bin/hygiene.sh matches it (index.md and template pages skipped, ``` fences ignored). Never reads the real clock.
 newest_verified_now() {
   local f d newest=""
   for f in "$K"/*.md; do
     [ "$(basename "$f")" = "index.md" ] && continue
+    if [ "$(head -1 "$f")" = "---" ] \
+       && awk 'NR>1 && /^---$/ {exit} NR>1 && /^template: true$/ {found=1} END {exit !found}' "$f"; then
+      continue
+    fi
     d="$(awk '/^```/ {fence = !fence; next} !fence && /^Last verified: [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] by [^ \t]/ {print $3; exit}' "$f")"
     if [[ "$d" > "$newest" ]]; then newest="$d"; fi
   done
@@ -153,7 +157,7 @@ fixture_page() {
   [[ "$output" != *"last verified"* ]]
 }
 
-@test "a real page verified after the last pinned date still passes" {
+@test "the real-folder clock follows a page verified later than the others" {
   printf '# Later page\n\nLast verified: 2030-01-01 by @someone\n' > "$K/later-page.md"
   printf '| `later-page.md` | test |\n' >> "$K/index.md"
   now="$(newest_verified_now)"
