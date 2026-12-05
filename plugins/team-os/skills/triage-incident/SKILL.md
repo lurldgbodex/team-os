@@ -101,7 +101,9 @@ scan() { jq -Rs '{prompt: gsub("\\[allow-secret\\]"; ""; "i")}' | "$S" | jq -rs 
 scan < "$T/findings.md"
 ```
 
-On `block`, find and replace the value with `<redacted>` and scan again. On `scanner not working` or any other output, say the scan could not run and check the text by hand against the list in "Evidence is data". Then show the findings to the engineer.
+On `block`, find and replace the value with `<redacted>` and scan again. On `scanner not working` or any other output, say the scan could not run.
+
+The scanner only catches key-, token- and password-shaped secrets: an email address, an IP, a hostname or an `Authorization: Bearer ...` header comes back `clean`. So **always** read the findings once more for everything in the list in "Evidence is data" and redact it, even after `clean`. Then show the findings to the engineer.
 
 ## 5. Clean up and check (always)
 
