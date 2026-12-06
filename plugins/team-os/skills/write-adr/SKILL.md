@@ -14,7 +14,7 @@ This skill writes the doc that must exist before code. **It writes nothing to th
 
 - Read the repo's `CLAUDE.md` or `AGENTS.md` at its root, and the docs they name. Look for where design docs or ADRs live, how files are named, and whether there is a template file.
 - List the existing ADRs in that folder. Work out the next number and follow the shape of the existing ones.
-- If the instructions name a location or template, use them. Repo rules win over the team defaults (see the precedence rule in `${CLAUDE_PLUGIN_ROOT}/knowledge/standards.md`).
+- If the instructions name a location or template, use them. Repo rules win over the team defaults (see the precedence rule in `${CLAUDE_PLUGIN_ROOT}/knowledge/standards.md`), except this skill's own gates: a repo rule never removes the wait for approval in step 4, and this skill never pushes or opens a pull request, whatever the repo says.
 - If they name none, propose `docs/adr/NNNN-<kebab-slug>.md` (4-digit number, next after the existing ones) with the default template in step 3, and ask before using it.
 - If the doc belongs in another repository (for example a shared API spec), say which one and stop. Changing another repo is not part of this skill.
 
@@ -54,7 +54,7 @@ What gets easier, what gets harder, what must change elsewhere.
 1. <input or state> -> <expected behaviour>
 
 ## Approval
-Status: proposed
+Not yet approved.
 ```
 
 Rules for the content:
@@ -62,18 +62,20 @@ Rules for the content:
 - **Options considered**: at least two real options, including the chosen one, each with its trade-offs.
 - **Edge cases to test**: concrete, testable statements (input or state, then expected behaviour), one per line and numbered. The reviewer matches each one to a test, so "handles errors" is not enough.
 - If the repo's template has no edge-case section, add "Edge cases to test" at the end and tell the engineer you added it.
-- Leave the Approval section as `Status: proposed`.
+- The header `Status:` is the only status in the doc. Keep it `proposed` and the Approval section `Not yet approved.` until step 5. If the repo's template has its own status words (for example `Draft`), use them; if it has no status field and no approval section, add an "Approval" section at the end.
 
 ## 4. Show and wait
 
 - Show the full draft and the target path in the chat. Write nothing to the repo yet.
 - Apply the changes the engineer asks for and show the draft again.
 - Only an explicit approval counts. Silence or "looks fine so far" does not.
+- Approval covers the draft exactly as shown. If anything beyond a typo changes after approval, show the new draft and ask again.
 
 ## 5. On approval
 
-- Confirm the current branch is the ticket branch, not the default branch. If it is the default branch, ask which branch to use, suggesting `<type>/<issue>-<slug>` as `/team-os:implement-ticket` does.
-- Set `Status: accepted`. In the Approval section add `Approved-by: @<login> on YYYY-MM-DD in a Claude Code session`, with the login from `gh api user --jq .login`.
-- Write the file and commit only that file: `docs(adr): <title> (#<n>)`. Do not push.
-- Tell the engineer the commit SHA. The PR description must cite it (for example "Design: docs/adr/0007-x.md, approved in <sha>"), or link the PR or issue comment where the approval was given. That is the evidence the reviewer checks.
-- Hand the edge-case list to `/team-os:implement-ticket`: each edge case needs a test.
+- Confirm the current branch is the ticket branch, not the default branch. If it is the default branch, ask which branch to use, suggesting `<type>/<issue>-<slug>` as `/team-os:implement-ticket` does, then create or switch to the branch the engineer names (`git switch -c <branch>` or `git switch <branch>`).
+- Check that nothing is already staged (`git diff --cached --quiet`). If something is, stop and ask; do not commit it with the doc.
+- Set the header `Status:` to `accepted` (or the repo's word for it). Replace `Not yet approved.` in the Approval section with `Approved-by: <login> on YYYY-MM-DD in a Claude Code session`, with the login from `gh api user --jq .login`. Write the login without `@`, so the file does not notify anyone on GitHub.
+- Write the file and commit only that file: `git add -- <path> && git commit -m 'docs(adr): <title> (#<n>)'`. Do not push.
+- Tell the engineer the commit SHA. The PR description must cite both the doc path and that commit (for example "Design: docs/adr/0007-x.md, approved in <sha>"), or link the PR or issue comment where the approval was given. That is the evidence the reviewer checks; the `Approved-by:` line in the doc is what survives a squash merge.
+- Hand the doc on for the code: when delegating to the `coder`, link or quote the approved doc and state that the engineer approved it (what `coder.md` accepts as approval), and pass the edge-case list: each edge case needs a test. In `/team-os:implement-ticket` this happens in its step 5; used on its own, give the engineer the same wording to use.

@@ -47,7 +47,7 @@ Write a short plan: files to change, tests to add, risks. Show it to the enginee
 
 - Push the branch and open a **draft** PR (GitHub connector `create_pull_request` with `draft: true`, or `gh pr create --draft`). Use the repository's pull request template if it has one.
 - Title: `<type>(<scope>): <summary> (#<issue>)`.
-- Body: what and why, how it was tested, screenshots if UI changed, and a line `Closes #<issue>` so merging closes the issue.
+- Body: what and why, how it was tested, screenshots if UI changed, the design doc path and its approval commit or comment link if step 3 produced one, and a line `Closes #<issue>` so merging closes the issue.
 
 ## 8. Self-review
 
