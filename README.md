@@ -19,6 +19,7 @@ One install gives every engineer the same Claude Code toolkit: shared subagents,
 | Skill | `/team-os:onboard-repo [path]` | Reads a repo and drafts a knowledge page and index row for your approval; saves to your personal notes |
 | Skill | `/team-os:contribute <note>` | Cleans one of your personal notes, refuses if it holds a secret, and opens a draft PR that adds it to the shared knowledge |
 | Skill | `/team-os:triage-incident <symptom \| run URL \| issue>` | Failing CI run, stack trace or bug report → evidence, local reproduction, likely cause with confidence → optional ticket. Changes no code |
+| Skill | `/team-os:write-adr <issue \| decision>` | Writes the design doc or ADR a repo requires before code, in the repo's own location and template, with edge cases to test. Commits it only after you approve; never pushes |
 | Skill | `/team-os:stats [weeks]` | Guard blocks by rule and week from your local audit log, plus your PRs that close an issue |
 | Hook | session start | Prints `Team OS · <version>`, warns when your checkout is behind and suggests `/team-os:onboard-repo` when no knowledge page lists the repo you are in |
 | Hook | guard | Blocks force pushes, piped installers, `.env` reads, local deploys, prod DB access, recursive `rm` of `/` or home, `kubectl`/`helm` on prod contexts. Each block is logged locally to `~/.claude/team-os/audit.jsonl` (no command text) |
@@ -66,6 +67,7 @@ Non-interactive: `./install.sh --yes`. Keep your own status line: `./install.sh 
 - `/team-os:onboard-repo` drafts a knowledge page for a repo, from what is actually in it.
 - `/team-os:contribute <note>` proposes one of your personal notes to the shared knowledge as a draft pull request.
 - `/team-os:triage-incident <CI run URL>` works out why something broke, reproduces it locally and offers to file a ticket, without changing code.
+- `/team-os:write-adr 42` drafts the design doc or ADR the repo requires, shows it, and commits it only after you approve.
 - `/team-os:stats` shows how often the guard blocked something and how many of your PRs close an issue.
 - Try asking Claude to read `.env`: the guard blocks it and says why.
 - Tickets are GitHub Issues. The GitHub connector is optional (connect it at claude.ai/settings/connectors, then run `/mcp`); without it the skills use the `gh` CLI.
@@ -102,7 +104,7 @@ install.sh / uninstall.sh / update.sh   thin entry points
 plugins/team-os/
   .claude-plugin/plugin.json            plugin manifest
   agents/                               librarian, coder, reviewer
-  skills/                               create-ticket, implement-ticket, review-pr, address-review, setup, stats, onboard-repo, contribute, triage-incident
+  skills/                               create-ticket, implement-ticket, review-pr, address-review, setup, stats, onboard-repo, contribute, triage-incident, write-adr
   hooks/                                hooks.json, session-start.sh, guard.sh, statusline.sh
   knowledge/                            shared knowledge bundle (index.md first)
   policy/                               rules/*.json and behaviour/*.md, one file per rule

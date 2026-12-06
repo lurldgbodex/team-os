@@ -26,7 +26,7 @@ Follow these steps in order. Stop and ask the engineer if a step cannot be compl
 
 ## 3. Docs the repo requires before code
 
-If the repo's instructions require something before code (a design doc, an ADR, a spec change), write it, show it, and wait for the engineer's approval. If that work belongs in another repository (for example a shared API spec), say which one and stop until it has landed there. Skip this step if the repo requires none.
+If the repo's instructions require something before code (a design doc, an ADR, a spec change), write it with `/team-os:write-adr <issue>`. It finds the repo's location and template, waits for the engineer's approval and records it. The approved doc and its edge cases go to the coder in step 5, and the approval commit is cited in the PR body in step 7. If that work belongs in another repository (for example a shared API spec), say which one and stop until it has landed there. Skip this step if the repo requires none.
 
 ## 4. Plan
 
@@ -47,7 +47,7 @@ Write a short plan: files to change, tests to add, risks. Show it to the enginee
 
 - Push the branch and open a **draft** PR (GitHub connector `create_pull_request` with `draft: true`, or `gh pr create --draft`). Use the repository's pull request template if it has one.
 - Title: `<type>(<scope>): <summary> (#<issue>)`.
-- Body: what and why, how it was tested, screenshots if UI changed, and a line `Closes #<issue>` so merging closes the issue.
+- Body: what and why, how it was tested, screenshots if UI changed, the design doc path and its approval commit or comment link if step 3 produced one, and a line `Closes #<issue>` so merging closes the issue.
 
 ## 8. Self-review
 
