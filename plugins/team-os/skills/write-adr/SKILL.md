@@ -8,7 +8,7 @@ argument-hint: "<issue-number | issue-url | decision>"
 
 Input, passed as the argument or written in the chat: an issue number or URL, or a decision described in words.
 
-This skill writes the doc that must exist before code. **It writes nothing to the repo before the engineer approves the draft, and never pushes.** The doc is for people to read and for the reviewer to check the tests against, so keep it short and concrete.
+This skill writes the doc that must exist before code. **It writes no file and makes no commit before the engineer approves the draft, and never pushes.** The doc is for people to read and for the reviewer to check the tests against, so keep it short and concrete.
 
 ## 1. Find the repo's rules
 
