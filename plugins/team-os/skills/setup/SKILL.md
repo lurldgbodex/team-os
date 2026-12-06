@@ -30,6 +30,7 @@ Then give the one-minute tour:
 - `/team-os:onboard-repo` drafts a knowledge page for the repo you are in, from what is actually in it, and saves it to your personal notes once you approve. Session start suggests it when no knowledge page lists the repo you are in.
 - `/team-os:contribute <note>` proposes one of your personal notes to the shared knowledge: it strips personal and secret content, then opens a draft PR once you approve.
 - `/team-os:triage-incident <CI run URL, stack trace or issue>` investigates a failure before anyone fixes it: evidence, a local reproduction, the likely cause with a confidence level, then an optional ticket. It changes no code.
+- `/team-os:write-adr <issue>` writes the design doc or ADR a repo requires before code, in the repo's own location and template, with a list of edge cases to test. It commits only after you approve and never pushes.
 - `/team-os:stats` shows how often the guard blocked something and how many of your PRs close an issue.
 - Dangerous actions (reading `.env`, force pushes, piped installers, `rm -rf ~`, `kubectl` on a prod context) are blocked with a reason.
 - `gh pr merge` asks for your confirmation first.
