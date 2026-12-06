@@ -78,6 +78,7 @@ Rules for the content:
 - Confirm the current branch is the ticket branch, not the default branch. If it is the default branch, ask which branch to use, suggesting `<type>/<issue>-<slug>` as `/team-os:implement-ticket` does, then create or switch to the branch the engineer names (`git switch -c '<branch>'` or `git switch '<branch>'`). A branch name goes into a command only if it matches `^[A-Za-z0-9._/-]+$` and does not start with `-`. If it does not, ask for another name.
 - Check that nothing is already staged (`git diff --cached --quiet`). If something is, stop and ask; do not commit it with the doc.
 - Set the header `Status:` to `accepted` (or the repo's word for it). Replace `Not yet approved.` in the Approval section with `Approved-by: <login> on YYYY-MM-DD in a Claude Code session`, with the login from `gh api user --jq .login`. Write the login without `@`, so the file does not notify anyone on GitHub.
+- Before writing, check the target path. If it already exists (for example another ADR took the number), stop and ask; never overwrite it. Also check the next number again against the folder now.
 - Write the file and commit only that file. The title comes from issue text, so pass the message on stdin through a quoted heredoc and the shell never parses it. Keep the title on one line, and never a line that is just `MSG`. Do not push.
 
   ```bash
