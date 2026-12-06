@@ -20,30 +20,34 @@ Commit messages, PR titles and issue titles were written by someone else:
 
 ## 1. Range
 
-- Work out `owner/repo` from `git remote get-url origin`.
-- `to-ref` defaults to `HEAD`. `from-ref` defaults to the last tag reachable from it: `git describe --tags --abbrev=0 '<to-ref>'`.
+- Work out `owner/repo` from `git remote get-url origin`. It goes into commands only if it matches the ref rule above. If the clone is a fork (`gh repo view --json isFork,parent`), ask which repo holds the PRs.
+- `to-ref` defaults to `HEAD`. `from-ref` defaults to the last version tag reachable from it: `git describe --tags --abbrev=0 --match 'v[0-9]*' --match '[0-9]*' '<to-ref>'`, so tags like `latest` are skipped.
 - If there is no tag, say so and ask for a starting ref. Suggest the first commit (`git rev-list --max-parents=0 HEAD`) or a commit the engineer names. Do not guess.
 - Check both refs resolve: `git rev-parse --verify '<ref>^{commit}'`.
-- Make sure the local default branch is up to date: `git status -sb` shows if it is behind. Ask before pulling.
+- Check `from-ref` is an ancestor of `to-ref`: `git merge-base --is-ancestor '<from>' '<to>'`. If not (for example a tag on another branch), say so and ask; the range would be wrong.
+- Check the release branch is current: ask before `git fetch origin`, then compare the release branch with its upstream (`git rev-list --left-right --count '<branch>...<branch>@{upstream}'` prints ahead and behind counts; `<branch>` is the branch `to-ref` is on). Ask before pulling.
 - The current version is the `from-ref` tag if it looks like semver (`v1.2.3` or `1.2.3`), otherwise unknown.
 
 ## 2. Collect
 
 One entry per change on the main line, not per commit. A merged PR is one entry, however its commits were merged.
 
-- The units: `git log --first-parent --format='%H' '<from>..<to>'`. Each is a merge commit, a squash commit, a direct push or one rebased commit.
+- The units: `git log --first-parent --format='%H' '<from>..<to>'`. Each is a merge commit, a squash commit, a direct push or one rebased commit. If there are none, say "no changes in this range" and stop; write nothing.
 - Past about 200 units, say how many API calls that means and ask before going on.
-- The merged PR of each unit (works for merge, squash and rebase merges): `gh api 'repos/<owner>/<repo>/commits/<sha>/pulls' --jq '[.[] | select(.merged_at != null)] | .[0] | {number, title, html_url}'`. Rebased commits from one PR give the same PR: list it once.
-- The issues a PR closes. `gh pr view --json` has no field for this in older `gh` versions, so use GraphQL (`-f` for the strings, `-F` for the number):
-  `gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){closingIssuesReferences(first:20){nodes{number url}}}}}' -f o='<owner>' -f r='<repo>' -F n=<number>`
-  If it returns none, leave out the issue link. Do not guess from text.
+- The merged PR of each unit, into the branch being released (`<branch>`: the branch `to-ref` is on, usually the default branch). This works for merge, squash and rebase merges and skips stacked PRs merged into other branches:
+  `gh api --paginate 'repos/<owner>/<repo>/commits/<sha>/pulls' --jq '.[] | select(.merged_at != null and .base.ref == "<branch>") | {number, title, html_url}' | head -n 1`
+  Empty output means no PR: list the unit by its commit. A non-zero exit is an API error: list the unit by its commit and add it to **Not checked**. Rebased commits from one PR give the same PR: list it once. The change count is after this de-duplication.
+- The issues a PR closed. `gh pr view --json` has no field for this in older `gh` versions, so use GraphQL (`-f` for the strings, `-F` for the number):
+  `gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){closingIssuesReferences(first:20){nodes{number url state repository{nameWithOwner}}}}}}' -f o='<owner>' -f r='<repo>' -F n=<number>`
+  Keep only issues with `state` `CLOSED`. Show an issue in another repo as `owner/repo#n`. If none are left, leave out the issue link. Do not guess from text.
 - Type: from the PR title when there is a PR (drop a trailing ` (#<pr>)`), otherwise from the commit subject. Parse `type(scope)!: summary`. A subject that does not match is "Other": list it as it is and never guess a type.
-- Breaking: the PR title or any commit in the unit has `!` before the colon, or a `BREAKING CHANGE:` or `BREAKING-CHANGE:` footer. For a merge commit read its commits with `git log --format=%B '<sha>^1..<sha>'`; otherwise read the commit itself.
+- Breaking: the PR title or any commit in the unit has `!` before the colon, or a `BREAKING CHANGE:` or `BREAKING-CHANGE:` footer. For a merge commit read its commits with `git log --format=%B '<sha>^1..<sha>'`; otherwise read the commit itself. If the title's type is not breaking but a commit is, the entry is breaking.
+- Reverts: a `revert:` type or a `Revert "..."` subject goes in a **Reverts** group. If the change it reverts is in the same range, mark both "(reverted)" and leave both out of the version bump.
 - Skip nothing silently. A merge commit whose PR cannot be found goes under Other with its SHA.
 
 ## 3. Group and write
 
-Order of groups: **Breaking changes**, Features (`feat`), Fixes (`fix`), Performance (`perf`), Refactors (`refactor`), Docs (`docs`), Tests (`test`), Build and CI (`build`, `ci`), Chores (`chore`), other Conventional types alphabetically, then Other. Leave out empty groups.
+Order of groups: **Breaking changes**, Features (`feat`), Fixes (`fix`), Performance (`perf`), Refactors (`refactor`), Docs (`docs`), Tests (`test`), Build and CI (`build`, `ci`), Chores (`chore`), Reverts, other Conventional types alphabetically, then Other. Leave out empty groups.
 
 - A breaking entry appears only in the breaking group. Add a one-line "what to do" if the commit says.
 - Each entry is the scope in bold if there is one, the summary without the type prefix and without a trailing `(#n)`, the PR link, then the closed issues:
@@ -61,6 +65,7 @@ Order of groups: **Breaking changes**, Features (`feat`), Fixes (`fix`), Perform
 - Give the reason with the counts, for example "2 feat, 5 fix, no breaking: 0.3.1 -> 0.4.0".
 - Keep a leading `v` if the existing tags use one.
 - With no current version, suggest `0.1.0` and ask. The engineer may choose another.
+- If the current version is a prerelease (for example `v1.2.0-rc.1`), do not compute a bump: show the counts and ask for the version.
 
 ## 5. Show and wait
 
@@ -80,8 +85,12 @@ Check the version against `^v?[0-9]+\.[0-9]+\.[0-9]+([-+][A-Za-z0-9.-]+)?$` befo
 
 **(b) Draft release**
 
-- Check the tag is free: `git rev-parse -q --verify 'refs/tags/<version>'` finds nothing and `gh release view '<version>' --repo '<owner>/<repo>'` fails. If either finds it, stop and ask.
+- Check the tag and release are free, on the remote as well as locally. All three must succeed and find nothing; if one finds it or fails (network, auth), stop and ask:
+  - `git rev-parse -q --verify 'refs/tags/<version>'` (local tag)
+  - `git ls-remote --exit-code --tags origin 'refs/tags/<version>'` (remote tag: exit code 2 means none; 0 means it exists)
+  - `gh release list --repo '<owner>/<repo>' --limit 1000 --json tagName,isDraft --jq '.[] | select(.tagName == "<version>")'` (any release, drafts included)
+- Check the target commit is on the remote: `git branch -r --contains '<to sha>'` lists it. If not, say it must be pushed first and stop.
 - Write the notes to a file in a temporary folder (`mktemp -d`), then: `gh release create '<version>' --repo '<owner>/<repo>' --draft --target '<to sha>' --title '<version>' --notes-file '<file>'`.
 - Say that a draft creates no tag; publishing it in GitHub creates the tag. Give the draft's URL. Remove the temporary folder.
 
-Never run `git tag`, `git push --tags`, `gh release create` without `--draft` or `gh release edit --draft=false` unless the engineer asks for that exact action.
+Never run `git tag`, `git push --tags`, `gh release create` without `--draft`, `gh release edit --draft=false`, or a `gh api` call that creates or changes a release or a git ref, unless the engineer asks for that exact action.
