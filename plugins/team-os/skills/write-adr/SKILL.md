@@ -60,6 +60,7 @@ Not yet approved.
 
 Rules for the content:
 
+- **No issue**: if the input is a decision with no issue, leave out the `Issue:` line, and leave out the ` (#<n>)` suffix of the commit message in step 5.
 - **Options considered**: at least two real options, including the chosen one, each with its trade-offs.
 - **Edge cases to test**: concrete, testable statements (input or state, then expected behaviour), one per line and numbered. The reviewer matches each one to a test, so "handles errors" is not enough.
 - If the repo's template has no edge-case section, add "Edge cases to test" at the end and tell the engineer you added it.
