@@ -41,6 +41,7 @@ First list the existing schedules and loops. If one already runs the same routin
 
 Then, after the confirmation:
 
+- Prepare the prompt text: the file body without the frontmatter. `${CLAUDE_PLUGIN_ROOT}` is not set when a scheduled prompt runs later, so for `/loop` replace every `${CLAUDE_PLUGIN_ROOT}` in it with this plugin's absolute path. For `/schedule` leave it: a cloud run has no local path and the routine falls back to the repo it runs in.
 - `/schedule`: use the `schedule` skill with the routine's prompt text and the confirmed cron expression.
 - `/loop`: use the `loop` skill with the confirmed cron expression and the routine's prompt text.
 
