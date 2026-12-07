@@ -1,12 +1,12 @@
 ---
 name: implement-ticket
-description: Take a GitHub issue (or Jira key) to a draft pull request. Reads the issue, plans, implements with the coder subagent, runs tests, opens a draft PR that closes the issue and self-reviews. Use when the engineer gives an issue number like 42 or #42, an issue URL, or pasted ticket text.
-argument-hint: "<issue-number | issue-url>"
+description: Take a GitHub issue (or Jira key) to a draft pull request. Reads the issue, plans, implements with the coder subagent, runs tests, opens a draft PR that closes the issue (or links the Jira issue) and self-reviews. Use when the engineer gives an issue number like 42 or #42, an issue URL, or pasted ticket text.
+argument-hint: "<issue-number | issue-url | JIRA-KEY | jira-url>"
 ---
 
 # Implement a ticket (GitHub issue)
 
-Input: an issue number (`42` or `#42`) or URL, passed as the argument. The issue lives in the repository you are standing in, unless a URL points elsewhere.
+Input: an issue number (`42` or `#42`), a URL, or a Jira key such as `PROJ-123` (see step 0), passed as the argument. The issue lives in the repository you are standing in, unless a URL points elsewhere.
 
 Follow these steps in order. Stop and ask the engineer if a step cannot be completed.
 
@@ -40,7 +40,7 @@ mkdir -p "$d" && touch "$f" && tmp="$(mktemp "$d/.config.env.XXXXXX")" \
 - Read the repo's own instructions (`CLAUDE.md` or `AGENTS.md` at its root, and what they say to read first). Apply the precedence rule in `standards.md` where they conflict with the team standards. They may require work before code (see step 3).
 - Restate the goal and acceptance criteria in three or four lines. If the issue has no acceptance criteria, propose some and get them confirmed.
 
-**Jira mode**: the input may be a key such as `PROJ-123` or a Jira browse URL (take the key from the path and validate it against the key regex). Read the summary, description, acceptance criteria, issue type and links with the connector. The rest of this step applies unchanged.
+**Jira mode**: the input may be a key such as `PROJ-123` or a Jira browse URL (take the key from the path and validate it against the key regex). Instead of the first bullet, read the issue with the Atlassian connector (summary, description, acceptance criteria, issue type and links); never use `issue_read` or `gh issue view` with a Jira key. The other bullets apply.
 
 ## 2. Confirm the base and branch
 
@@ -48,7 +48,7 @@ mkdir -p "$d" && touch "$f" && tmp="$(mktemp "$d/.config.env.XXXXXX")" \
 - Confirm the base branch with the engineer if it is not obvious (main, production, develop).
 - Create a branch named `<type>/<issue-number>-<short-slug>`, for example `feat/42-add-fx-rate-cache`. Step 3 may find a blocker in another repo; the branch then waits.
 
-**Jira mode**: name the branch `<type>/<KEY>-<short-slug>`, for example `feat/PROJ-123-add-fx-rate-cache`.
+**Jira mode**: the key replaces the issue number in the standard `<type>/<issue-number>-<slug>`, so the branch is `<type>/<KEY>-<short-slug>`, for example `feat/PROJ-123-add-fx-rate-cache`.
 
 ## 3. Docs the repo requires before code
 
@@ -64,7 +64,7 @@ Write a short plan: files to change, tests to add, risks. Show it to the enginee
 - Run the repo's test command after each step (as its instructions name it; see step 6). Fix failures before moving on.
 - Commit with Conventional Commits, referencing the issue, for example `feat(rates): cache FX rates (#42)`.
 
-**Jira mode**: commits reference the key, for example `feat(rates): cache FX rates (PROJ-123)`.
+**Jira mode**: commits reference the key, as in `<type>(<scope>): <summary> (<KEY>)`, for example `feat(rates): cache FX rates (PROJ-123)`.
 
 ## 6. Verify
 
@@ -77,8 +77,10 @@ Write a short plan: files to change, tests to add, risks. Show it to the enginee
 - Title: `<type>(<scope>): <summary> (#<issue>)`.
 - Body: what and why, how it was tested, screenshots if UI changed, the design doc path and its approval commit or comment link if step 3 produced one, and a line `Closes #<issue>` so merging closes the issue.
 
-**Jira mode**: title `<type>(<scope>): <summary> (PROJ-123)`. In the body, use `Jira: [PROJ-123](https://<site>/browse/PROJ-123)` instead of `Closes #<issue>`, and note that merging does not close the Jira issue. Jira's GitHub integration links the PR from the key in the branch, title or commits. Never change the Jira issue's status, assignee or fields.
+**Jira mode**: title `<type>(<scope>): <summary> (<KEY>)`. In the body, use `Jira: [<KEY>](https://<site>/browse/<KEY>)` instead of `Closes #<issue>`, and note that merging does not close the Jira issue. Jira's GitHub integration links the PR from the key in the branch, title or commits. Never change the Jira issue's status, assignee or fields.
 
 ## 8. Self-review
 
 Run the `reviewer` subagent on your own diff, or follow `/team-os:review-pr` for the PR you just opened, but **do not post** the review. Fix what it finds as new commits. Then tell the engineer the PR link, the test results, and anything left for them to decide.
+
+**Jira mode**: the self-review through `/team-os:review-pr` finds the key from the PR title.
