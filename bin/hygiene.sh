@@ -105,7 +105,7 @@ for f in "$ROOT"/plugins/team-os/knowledge/*.md; do
   fi
 done
 
-# 8. Routine files have frontmatter with a non-empty title and description
+# 8. Routine files have frontmatter with a non-empty title and description ("" and '' count as empty)
 # Only lines between the opening and closing --- count. awk is kept to old BSD/mawk features.
 for f in "$ROOT"/plugins/team-os/routines/*.md; do
   [ -e "$f" ] || continue
@@ -114,8 +114,8 @@ for f in "$ROOT"/plugins/team-os/routines/*.md; do
     { sub(/\r$/, "") }
     NR == 1 { if ($0 != "---") { print "nofm"; done = 1; exit } ; next }
     /^---$/ { closed = 1; exit }
-    /^title:[ \t]*[^ \t]/ { t = 1 }
-    /^description:[ \t]*[^ \t]/ { d = 1 }
+    /^title:[ \t]*[^ \t]/ && !/^title:[ \t]*(""|\047\047)[ \t]*$/ { t = 1 }
+    /^description:[ \t]*[^ \t]/ && !/^description:[ \t]*(""|\047\047)[ \t]*$/ { d = 1 }
     END {
       if (done) exit
       if (NR == 0) { print "nofm"; exit }

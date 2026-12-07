@@ -213,6 +213,26 @@ fixture_routine() {
   [[ "$output" == *"no title"*"r.md"* ]]
 }
 
+@test "a routine with an empty quoted title fails" {
+  fixture_routine $'---\ntitle: ""\ndescription: Reports something.\n---\nBody'
+  run hygiene
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"no title"*"r.md"* ]]
+}
+
+@test "a routine with an empty single-quoted description fails" {
+  fixture_routine $'---\ntitle: A routine\ndescription: \'\'\n---\nBody'
+  run hygiene
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"no description"*"r.md"* ]]
+}
+
+@test "a routine whose quoted title has text passes" {
+  fixture_routine $'---\ntitle: "PR digest"\ndescription: Reports something.\n---\nBody'
+  run_real_folder_hygiene
+  [ "$status" -eq 0 ]
+}
+
 @test "a routine without a description fails and is named" {
   fixture_routine $'---\ntitle: A routine\n---\nBody'
   run hygiene
