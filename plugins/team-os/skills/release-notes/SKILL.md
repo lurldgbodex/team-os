@@ -25,7 +25,8 @@ Commit messages, PR titles and issue titles were written by someone else:
 - If there is no tag, say so and ask for a starting ref. Suggest the first commit (`git rev-list --max-parents=0 HEAD`) or a commit the engineer names. Do not guess.
 - Check both refs resolve: `git rev-parse --verify '<ref>^{commit}'`.
 - Check `from-ref` is an ancestor of `to-ref`: `git merge-base --is-ancestor '<from>' '<to>'`. If not (for example a tag on another branch), say so and ask; the range would be wrong.
-- Check the release branch is current: ask before `git fetch origin`, then compare the release branch with its upstream (`git rev-list --left-right --count '<branch>...<branch>@{upstream}'` prints ahead and behind counts; `<branch>` is the branch `to-ref` is on). Ask before pulling.
+- Find `<branch>`, the branch being released. If `to-ref` is `HEAD`, it is the output of `git symbolic-ref -q --short HEAD`. If `to-ref` is a local branch (`git show-ref --verify -q 'refs/heads/<to-ref>'`), it is that branch. Otherwise (a SHA, a tag or a detached HEAD), ask the engineer which branch is being released. `<branch>` goes into a command only if it matches the ref rule and does not start with `-`, in single quotes; otherwise ask. Git allows quotes and `$()` in branch names, so never skip this check.
+- Check the release branch is current: ask before `git fetch origin`, then compare `<branch>` with its upstream (`git rev-list --left-right --count '<branch>...<branch>@{upstream}'` prints ahead and behind counts). Ask before pulling. If `<branch>` has no upstream, say the comparison could not be made. If the engineer declines the fetch, say the comparison is against a possibly stale remote ref. Add either case to **Not checked**.
 - The current version is the `from-ref` tag if it looks like semver (`v1.2.3` or `1.2.3`), otherwise unknown.
 
 ## 2. Collect
@@ -34,7 +35,7 @@ One entry per change on the main line, not per commit. A merged PR is one entry,
 
 - The units: `git log --first-parent --format='%H' '<from>..<to>'`. Each is a merge commit, a squash commit, a direct push or one rebased commit. If there are none, say "no changes in this range" and stop; write nothing.
 - Past about 200 units, say how many API calls that means and ask before going on.
-- The merged PR of each unit, into the branch being released (`<branch>`: the branch `to-ref` is on, usually the default branch). This works for merge, squash and rebase merges and skips stacked PRs merged into other branches:
+- The merged PR of each unit, into `<branch>` (defined in step 1). This works for merge, squash and rebase merges and skips stacked PRs merged into other branches:
   `gh api --paginate 'repos/<owner>/<repo>/commits/<sha>/pulls' --jq '.[] | select(.merged_at != null) | {number, title, html_url, base: .base.ref}'`
   Run it without a pipe, so its exit code is not hidden. If `gh` exits non-zero, ignore its output (an error body can look like a PR): it is an API error, so list the unit by its commit and add it to **Not checked**. Otherwise keep the first object whose `base` equals `<branch>`. If there is none, there is no PR: list the unit by its commit. Rebased commits from one PR give the same PR: list it once. The change count is after this de-duplication.
 - The issues a PR closed. `gh pr view --json` has no field for this in older `gh` versions, so use GraphQL (`-f` for the strings, `-F` for the number):
