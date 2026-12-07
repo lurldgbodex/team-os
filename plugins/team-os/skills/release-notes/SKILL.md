@@ -86,10 +86,10 @@ Check the version against `^v?[0-9]+\.[0-9]+\.[0-9]+([-+][A-Za-z0-9.-]+)?$` befo
 
 **(b) Draft release**
 
-- Check the tag and release are free, on the remote as well as locally. All three must succeed and find nothing; if one finds it or fails (network, auth), stop and ask:
-  - `git rev-parse -q --verify 'refs/tags/<version>'` (local tag)
-  - `git ls-remote --exit-code --tags origin 'refs/tags/<version>'` (remote tag: exit code 2 means none; 0 means it exists)
-  - `gh release list --repo '<owner>/<repo>' --limit 1000 --json tagName,isDraft --jq '.[] | select(.tagName == "<version>")'` (any release, drafts included)
+- Check the tag and release are free, on the remote as well as locally. Each command must give its "free" result below. Any other result (the tag or release exists, or an error such as network or auth) means stop and ask:
+  - `git rev-parse -q --verify 'refs/tags/<version>'` (local tag): free is exit 1 with no output
+  - `git ls-remote --exit-code --tags origin 'refs/tags/<version>'` (remote tag): free is exit 2
+  - `gh release list --repo '<owner>/<repo>' --limit 1000 --json tagName,isDraft --jq '.[] | select(.tagName == "<version>")'` (any release, drafts included): free is exit 0 with empty output
 - Check the target commit is on the remote: `git branch -r --contains '<to sha>'` lists it. If not, say it must be pushed first and stop.
 - Write the notes to a file in a temporary folder (`mktemp -d`), then: `gh release create '<version>' --repo '<owner>/<repo>' --draft --target '<to sha>' --title '<version>' --notes-file '<file>'`.
 - Say that a draft creates no tag; publishing it in GitHub creates the tag. Give the draft's URL. Remove the temporary folder.
