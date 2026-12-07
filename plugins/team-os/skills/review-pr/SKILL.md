@@ -1,6 +1,6 @@
 ---
 name: review-pr
-description: Review a GitHub pull request against its linked issue and the team standards, report findings by severity, and optionally post them as a review. Use when the engineer gives a PR number or asks for a code review of the current branch.
+description: Review a GitHub pull request against its linked issue or Jira issue and the team standards, report findings by severity, and optionally post them as a review. Use when the engineer gives a PR number or asks for a code review of the current branch.
 argument-hint: "[PR-number]"
 ---
 
@@ -37,7 +37,7 @@ mkdir -p "$d" && touch "$f" && tmp="$(mktemp "$d/.config.env.XXXXXX")" \
 - Read the linked issue (look for `Closes #n`) and note its acceptance criteria. If there is no linked issue, say so and review against the PR description.
 - Get the diff (`gh pr diff <n>`). For a large PR, review file by file.
 
-**Jira mode**: find the issue key in the PR title, then the head branch name, then a `Jira:` line in the body (first match of the key regex). Read the issue's description with the connector and take its `Acceptance criteria` section (a heading or a checklist). If there is no key, or no such section, say so and review against the PR description. If the PR also has `Closes #n`, read that issue too.
+**Jira mode**: find the issue key. Search with the project prefix, `\b<JIRA_PROJECT>-[0-9]+\b`, in the title, then the head branch (as a path segment or after `/`), then the `Jira:` line. If no project is known, collect candidates matching `\b[A-Z][A-Z0-9_]+-[0-9]+\b`, check each with the connector, keep only keys that resolve to an issue, and ask if more than one does (for example `UTF-8` or `SHA-256` must never be used). Read the issue's description with the connector and take its `Acceptance criteria` section (a heading or a checklist). If there is no key, or no such section, say so and review against the PR description. If the PR also has `Closes #n`, read that issue too.
 
 ## 2. Review
 
