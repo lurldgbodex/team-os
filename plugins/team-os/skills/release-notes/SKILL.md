@@ -90,7 +90,7 @@ Check the version against `^v?[0-9]+\.[0-9]+\.[0-9]+([-+][A-Za-z0-9.-]+)?$` befo
   - `git rev-parse -q --verify 'refs/tags/<version>'` (local tag): free is exit 1 with no output
   - `git ls-remote --exit-code --tags origin 'refs/tags/<version>'` (remote tag): free is exit 2
   - `gh release list --repo '<owner>/<repo>' --limit 1000 --json tagName,isDraft --jq '.[] | select(.tagName == "<version>")'` (any release, drafts included): free is exit 0 with empty output
-- Check the target commit is on the remote: `git branch -r --contains '<to sha>'` lists it. If not, say it must be pushed first and stop.
+- Check GitHub has the target commit: `gh api 'repos/<owner>/<repo>/commits/<to sha>' --jq .sha` prints the SHA when it does. A non-zero exit means the commit is not pushed or the call failed: say so, say it must be pushed first if that is the cause, and stop.
 - Write the notes to a file in a temporary folder (`mktemp -d`), then: `gh release create '<version>' --repo '<owner>/<repo>' --draft --target '<to sha>' --title '<version>' --notes-file '<file>'`.
 - Say that a draft creates no tag; publishing it in GitHub creates the tag. Give the draft's URL. Remove the temporary folder.
 
