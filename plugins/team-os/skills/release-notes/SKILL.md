@@ -43,7 +43,7 @@ One entry per change on the main line, not per commit. A merged PR is one entry,
   Keep only issues with `state` `CLOSED`. Show an issue in another repo as `owner/repo#n`. If none are left, leave out the issue link. Do not guess from text.
 - Type: from the PR title when there is a PR (drop a trailing ` (#<pr>)`), otherwise from the commit subject. Parse `type(scope)!: summary`. A subject that does not match is "Other": list it as it is and never guess a type.
 - Breaking: the PR title or any commit in the unit has `!` before the colon, or a `BREAKING CHANGE:` or `BREAKING-CHANGE:` footer. For a merge commit read its commits with `git log --format=%B '<sha>^1..<sha>'`; otherwise read the commit itself. If the title's type is not breaking but a commit is, the entry is breaking.
-- Reverts: a `revert:` type or a `Revert "..."` subject goes in a **Reverts** group. If the change it reverts is in the same range, mark both "(reverted)" and leave both out of the version bump.
+- Reverts: a `revert:` type or a `Revert "..."` subject goes in a **Reverts** group. If the change it reverts is in the same range, mark both "(reverted)" and leave both out of the version bump. Breaking takes precedence for grouping: a breaking revert, or a reverted breaking change, is listed under **Breaking changes** and keeps "(reverted)". Match a revert to the change it reverts by the `This reverts commit <sha>` line in its body, or else by the exact quoted title in `Revert "<title>"`. If neither matches, do not pair it. A revert of a change outside the range counts in the version bump like a normal entry of its type (`revert:` counts as patch).
 - Skip nothing silently. A merge commit whose PR cannot be found goes under Other with its SHA.
 
 ## 3. Group and write
