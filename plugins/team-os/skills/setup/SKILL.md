@@ -32,6 +32,7 @@ Then give the one-minute tour:
 - `/team-os:triage-incident <CI run URL, stack trace or issue>` investigates a failure before anyone fixes it: evidence, a local reproduction, the likely cause with a confidence level, then an optional ticket. It changes no code.
 - `/team-os:write-adr <issue>` writes the design doc or ADR a repo requires before code, in the repo's own location and template, with a list of edge cases to test. It commits only after you approve and never pushes.
 - `/team-os:release-notes` drafts release notes from the commits since the last tag: grouped by type, breaking changes first, PR and issue links, a suggested version. It writes a changelog or a draft release only after you approve and never tags or publishes.
+- `/team-os:routines` lists the read-only routines (PR digest, stale PRs, knowledge freshness) and schedules one with `/schedule` or `/loop` only after you confirm the routine, time and method.
 - `/team-os:stats` shows how often the guard blocked something and how many of your PRs close an issue.
 - Dangerous actions (reading `.env`, force pushes, piped installers, `rm -rf ~`, `kubectl` on a prod context) are blocked with a reason.
 - `gh pr merge` asks for your confirmation first.

@@ -21,6 +21,7 @@ One install gives every engineer the same Claude Code toolkit: shared subagents,
 | Skill | `/team-os:triage-incident <symptom \| run URL \| issue>` | Failing CI run, stack trace or bug report → evidence, local reproduction, likely cause with confidence → optional ticket. Changes no code |
 | Skill | `/team-os:write-adr <issue \| decision>` | Writes the design doc or ADR a repo requires before code, in the repo's own location and template, with edge cases to test. Commits it only after you approve; never pushes |
 | Skill | `/team-os:release-notes [from] [to]` | Drafts release notes from commits: grouped by type, breaking changes first, PR and issue links, suggested semver bump. Writes `CHANGELOG.md` or a draft GitHub release only after you approve; never tags or publishes |
+| Skill | `/team-os:routines [name]` | Lists the read-only routines (PR digest, stale PRs, knowledge freshness) and schedules one with `/schedule` or `/loop` after you confirm the routine, time and method |
 | Skill | `/team-os:stats [weeks]` | Guard blocks by rule and week from your local audit log, plus your PRs that close an issue |
 | Hook | session start | Prints `Team OS · <version>`, warns when your checkout is behind and suggests `/team-os:onboard-repo` when no knowledge page lists the repo you are in |
 | Hook | guard | Blocks force pushes, piped installers, `.env` reads, local deploys, prod DB access, recursive `rm` of `/` or home, `kubectl`/`helm` on prod contexts. Each block is logged locally to `~/.claude/team-os/audit.jsonl` (no command text) |
@@ -29,6 +30,7 @@ One install gives every engineer the same Claude Code toolkit: shared subagents,
 | Hook | prompt scan | Blocks a prompt that contains a pasted secret (a private key header, an AWS key id, a `ghp_` style GitHub token, a Slack token or webhook URL, or `password=`/`secret=` with a literal value, which includes `aws_secret_access_key=`) before it reaches Claude. Asks `gitleaks` too when installed and the built-in checks found nothing (it runs from `/`, so a repo `.gitleaks.toml` is not used; a relative `GITLEAKS_CONFIG` is resolved against the session folder). Code-like values (`$VAR`, calls such as `sha256(x)` or `$o->get(`, `a.b`, `<...>`, paths, placeholders; `db[name]` and a letter-digit chain like `a.B1c` still block) and values made only of letters, `-`, `_` and `.` are skipped. Add `[allow-secret]` to the prompt for a false alarm |
 | Status line | | Model · context % · optional 5h/7d usage · version. Yellow at 70%, red at 90% |
 | Policy | `plugins/team-os/policy/` | One small file per rule, merged into your own Claude settings, reversible |
+| Routines | `plugins/team-os/routines/` | One Markdown prompt per routine; each only reports and never posts or changes anything |
 | Knowledge | `plugins/team-os/knowledge/` | Shared facts, `index.md` first |
 | Personal folder | `~/.claude/team-os/personal/` | Private notes, own git repo, secret-scan hook, never pushed here |
 
@@ -70,6 +72,7 @@ Non-interactive: `./install.sh --yes`. Keep your own status line: `./install.sh 
 - `/team-os:triage-incident <CI run URL>` works out why something broke, reproduces it locally and offers to file a ticket, without changing code.
 - `/team-os:write-adr 42` drafts the design doc or ADR the repo requires, shows it, and commits it only after you approve.
 - `/team-os:release-notes` drafts the changelog since the last tag, suggests the next version, and writes it only after you approve.
+- `/team-os:routines` lists the read-only routines and schedules one, such as a weekday PR digest, after you confirm the time and method.
 - `/team-os:stats` shows how often the guard blocked something and how many of your PRs close an issue.
 - Try asking Claude to read `.env`: the guard blocks it and says why.
 - Tickets are GitHub Issues. The GitHub connector is optional (connect it at claude.ai/settings/connectors, then run `/mcp`); without it the skills use the `gh` CLI.
@@ -106,8 +109,9 @@ install.sh / uninstall.sh / update.sh   thin entry points
 plugins/team-os/
   .claude-plugin/plugin.json            plugin manifest
   agents/                               librarian, coder, reviewer
-  skills/                               create-ticket, implement-ticket, review-pr, address-review, setup, stats, onboard-repo, contribute, triage-incident, write-adr, release-notes
+  skills/                               create-ticket, implement-ticket, review-pr, address-review, setup, stats, onboard-repo, contribute, triage-incident, write-adr, release-notes, routines
   hooks/                                hooks.json, session-start.sh, guard.sh, statusline.sh
+  routines/                             read-only routine prompts: pr-digest, stale-prs, knowledge-freshness
   knowledge/                            shared knowledge bundle (index.md first)
   policy/                               rules/*.json and behaviour/*.md, one file per rule
 bin/                                    lib.sh, apply-policy.sh, refresh.sh, hygiene.sh, test.sh

@@ -53,7 +53,7 @@ Show settings restored, personal notes kept. Re-run `./install.sh` to show it is
 Run `bin/test.sh`. Open `docs/ARCHITECTURE.md` for the layers, data flows and trade-offs.
 
 ## 11. The ask (1 min)
-Pilot with 3-5 engineers for two weeks. Measure: time to onboard, PRs opened through the workflow, guardrail blocks, feedback. Then the roadmap: debug and PR-review skills, Sentry connector, more agents, scheduled routines, Windows installer, CI check that agent model pins match policy, a `contribute` command to promote personal notes into the shared bundle.
+Pilot with 3-5 engineers for two weeks. Measure: time to onboard, PRs opened through the workflow, guardrail blocks, feedback. Then the roadmap: debug and PR-review skills, Sentry connector, more agents, Windows installer, CI check that agent model pins match policy, a `contribute` command to promote personal notes into the shared bundle.
 
 ## If something goes wrong
 | Problem | Recovery |
