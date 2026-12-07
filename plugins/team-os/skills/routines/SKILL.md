@@ -31,7 +31,7 @@ With a name, it must match a file name exactly. If it does not, show the list ag
 Ask for the time, and offer the suggestion. Times are in the engineer's local time zone. Ask which method to use, and explain the trade-off in two lines:
 
 - `/schedule`: a cloud task. It runs with your laptop off, in a clone of a repo you choose (for `knowledge-freshness`, the Team OS repo). It uses the GitHub connector, not your local `gh`, and has no access to your local files or the Team OS guard hook.
-- `/loop`: runs in this session only. It stops when the session ends and expires after 30 days. It has your local `gh` and files.
+- Session schedule: runs in this session only, at the same cron time. It stops when the session ends and expires after 30 days. It has your local `gh` and files. (`/loop` takes intervals such as `1d`, not a time of day, so a fixed time uses the session scheduler instead.)
 
 Wait for an explicit yes to the routine, the time and the method. A silent or unclear answer is not a yes.
 
@@ -41,9 +41,9 @@ First list the existing schedules and loops. If one already runs the same routin
 
 Then, after the confirmation:
 
-- Prepare the prompt text: the file body without the frontmatter. `${CLAUDE_PLUGIN_ROOT}` is not set when a scheduled prompt runs later, so for `/loop` replace every `${CLAUDE_PLUGIN_ROOT}` in it with this plugin's absolute path. For `/schedule` leave it: a cloud run has no local path and the routine falls back to the repo it runs in.
+- Prepare the prompt text: the file body without the frontmatter. `${CLAUDE_PLUGIN_ROOT}` is not set when a scheduled prompt runs later, so for a session schedule replace every `${CLAUDE_PLUGIN_ROOT}` in it with this plugin's absolute path. For `/schedule` leave it: a cloud run has no local path and the routine falls back to the repo it runs in.
 - `/schedule`: use the `schedule` skill with the routine's prompt text and the confirmed cron expression.
-- `/loop`: use the `loop` skill with the confirmed cron expression and the routine's prompt text.
+- Session schedule: use the `CronCreate` tool with the confirmed cron expression, `recurring: true`, and the routine's prompt text. List existing ones with `CronList`.
 
 Report what was created and when it next runs, exactly as the tool reports it. If the tool fails, say so and do not retry with different settings without asking.
 

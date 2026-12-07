@@ -17,7 +17,7 @@ Use `gh` if `gh auth status` succeeds. Otherwise use the GitHub connector tools 
 3. My open PRs: `gh search prs --author=@me --state=open --limit 30 --json repository,number,url,title,updatedAt,isDraft`. For each one run `gh pr view <number> --repo <owner/repo> --json reviewDecision,statusCheckRollup,reviews,comments,commits` and note:
    - failing or pending checks (`statusCheckRollup`);
    - the review decision (changes requested or approved);
-   - comments or reviews from other people newer than my latest commit.
+   - comments or reviews from other people newer than my latest commit: `comments[].createdAt` and `reviews[].submittedAt` later than the last `commits[].committedDate`, where `author.login` is not me and does not end in `[bot]`.
 4. Sort into three lists: needs my review (oldest update first), my PRs that need action (failing checks, changes requested, new comments), my PRs waiting on others. Show counts at the top. Show at most 30 per list and say if a list was cut.
 
 Report shape:

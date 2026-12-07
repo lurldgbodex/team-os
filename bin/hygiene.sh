@@ -111,6 +111,7 @@ for f in "$ROOT"/plugins/team-os/routines/*.md; do
   [ -e "$f" ] || continue
   rel="${f#"$ROOT"/}"
   res="$(awk '
+    { sub(/\r$/, "") }
     NR == 1 { if ($0 != "---") { print "nofm"; done = 1; exit } ; next }
     /^---$/ { closed = 1; exit }
     /^title:[ \t]*[^ \t]/ { t = 1 }

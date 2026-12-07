@@ -12,7 +12,12 @@ A weekly check that the shared knowledge pages are still verified, with an owner
 
 `SOON_DAYS = 14` (edit this number to change what counts as due soon). The overdue limit is 90 days, or `TEAM_OS_STALE_DAYS` if it is set.
 
-1. Find the Team OS repo root: the folder that has `bin/hygiene.sh` and `plugins/team-os/knowledge/`. Locally, it is `${CLAUDE_PLUGIN_ROOT}/../..` (the routines skill fills in the real path when it schedules this). In a cloud run, or if that path is empty or wrong, it is the current folder. If neither has those files, say this routine needs the Team OS repo and stop.
+1. Find the Team OS repo root: the first of these folders that has `bin/hygiene.sh` and `plugins/team-os/knowledge/`:
+   - `REPO_DIR` from `~/.claude/team-os/config.env`, read with `sed -n 's/^REPO_DIR=//p' ~/.claude/team-os/config.env` (never `source` the file);
+   - `${CLAUDE_PLUGIN_ROOT}/../..` (the routines skill fills in the real path when it schedules this);
+   - the current folder (a cloud run is a clone of the repo it was set up with).
+
+   If none has those files, say this routine needs the Team OS repo and stop.
 2. Run `bin/hygiene.sh` from the root. Collect:
    - pages over the limit: the lines starting with `!` ("knowledge page last verified ...");
    - pages with a missing or invalid `Last verified` line: the lines starting with `✗`.

@@ -15,8 +15,8 @@ A weekly list of open PRs that have gone quiet, so none is forgotten.
 Use `gh` if `gh auth status` succeeds. Otherwise use the GitHub connector tools (`get_me`, `search_pull_requests`, `pull_request_read`).
 
 1. Find the repo: `git remote get-url origin`, turned into `owner/repo`. In a cloud run, use the repo this task was set up with. Find who I am with `gh api user --jq .login` or the connector `get_me`.
-2. List open PRs: `gh pr list --repo <owner/repo> --state open --limit 200 --json number,title,author,updatedAt,isDraft,reviewRequests,url`. Keep those whose `updatedAt` is more than `STALE_DAYS` days ago.
-3. For each, work out the days idle, the author, draft or not, and who it waits on: the requested reviewers if there are any, otherwise the author.
+2. List open PRs: `gh pr list --repo <owner/repo> --state open --limit 200 --json number,title,author,updatedAt,isDraft,reviewRequests,url`. Keep those whose `updatedAt` is more than `STALE_DAYS` days ago. Any activity bumps `updatedAt`, bots and CI included, so a PR only bots have touched is not listed; say so under **Not checked**.
+3. For each, work out the days idle, the author, draft or not, and who it waits on: the requested reviewers if there are any (a person's `login`, or a team's `name` or `slug`), otherwise the author.
 4. Write one suggested nudge per PR. It is only shown, never posted. Address people by role in backticks, such as `the author` or `a reviewer`, or by name without an `@`, so copying it cannot notify anyone by accident. If the engineer posts it, they add the `@` themselves.
 5. Group: waiting on me, waiting on others, drafts. Oldest first in each group.
 

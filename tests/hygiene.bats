@@ -186,6 +186,19 @@ fixture_routine() {
   [ "$status" -eq 0 ]
 }
 
+@test "a routine with CRLF line endings is read like LF" {
+  fixture_routine $'---\r\ntitle: A routine\r\ndescription: Reports something.\r\n---\r\nBody\r'
+  run_real_folder_hygiene
+  [ "$status" -eq 0 ]
+}
+
+@test "a CRLF routine whose title is only a carriage return fails" {
+  fixture_routine $'---\r\ntitle:\r\ndescription: Reports something.\r\n---\r'
+  run hygiene
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"no title"*"r.md"* ]]
+}
+
 @test "a routine without a title fails and is named" {
   fixture_routine $'---\ndescription: Reports something.\n---\nBody'
   run hygiene
