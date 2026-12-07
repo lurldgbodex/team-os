@@ -18,17 +18,17 @@ Read the frontmatter of every `${CLAUDE_PLUGIN_ROOT}/routines/*.md`. Show a tabl
 
 - name: the file name without `.md`;
 - title and description;
-- the suggested schedule in plain words (for example `52 8 * * 1-5` is "weekdays 08:52, local time").
+- the suggested schedule in plain words (for example `52 8 * * 1-5` is "weekdays 08:52, local time"). If a routine has no `schedule`, show "no suggested time".
 
 With no argument, stop after the table and ask which routine the engineer wants, if any.
 
 ## 2. Show
 
-With a name, it must match a file name exactly. If it does not, show the list again. Otherwise show the routine's prompt (the file body, without the frontmatter) and its suggested schedule.
+With a name, it must match a file name exactly. If it does not, show the list again. Otherwise show the routine's prompt (the file body, without the frontmatter) and its suggested schedule, or "no suggested time" if it has none.
 
 ## 3. Ask
 
-Ask for the time, and offer the suggestion. Times are in the engineer's local time zone. Ask which method to use, and explain the trade-off in two lines:
+Ask for the time, and offer the suggestion. If the routine has no `schedule`, ask for a time and suggest none. Times are in the engineer's local time zone. Ask which method to use, and explain the trade-off in two lines:
 
 - `/schedule`: a cloud task. It runs with your laptop off, in a clone of a repo you choose (for `knowledge-freshness`, the Team OS repo). It uses the GitHub connector, not your local `gh`, and has no access to your local files or the Team OS guard hook.
 - Session schedule: runs in this session only, at the same cron time. It stops when the session ends and expires after 30 days. It has your local `gh` and files. (`/loop` takes intervals such as `1d`, not a time of day, so a fixed time uses the session scheduler instead.)
