@@ -4,6 +4,7 @@
 # a policy rule is missing its explanation, or an agent/skill lacks frontmatter.
 # Also fails if a knowledge page has no 'Last verified' line, and warns (does not fail)
 # when that date is older than TEAM_OS_STALE_DAYS (default 90).
+# Also fails if a routine file has no frontmatter, or its frontmatter has no title or description.
 
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -102,6 +103,31 @@ for f in "$ROOT"/plugins/team-os/knowledge/*.md; do
   if [ "$age" -gt "$stale_days" ]; then
     printf '! %s\n' "knowledge page last verified $d ($age days ago, over $stale_days): $rel" >&2
   fi
+done
+
+# 8. Routine files have frontmatter with a non-empty title and description
+# Only lines between the opening and closing --- count. awk is kept to old BSD/mawk features.
+for f in "$ROOT"/plugins/team-os/routines/*.md; do
+  [ -e "$f" ] || continue
+  rel="${f#"$ROOT"/}"
+  res="$(awk '
+    NR == 1 { if ($0 != "---") { print "nofm"; done = 1; exit } ; next }
+    /^---$/ { closed = 1; exit }
+    /^title:[ \t]*[^ \t]/ { t = 1 }
+    /^description:[ \t]*[^ \t]/ { d = 1 }
+    END {
+      if (done) exit
+      if (NR == 0) { print "nofm"; exit }
+      if (!closed) { print "unclosed"; exit }
+      if (!t) print "notitle"
+      if (!d) print "nodesc"
+    }' "$f")"
+  case "$res" in
+    *nofm*)     bad "routine has no frontmatter: $rel"; continue ;;
+    *unclosed*) bad "routine frontmatter is not closed with ---: $rel"; continue ;;
+  esac
+  case "$res" in *notitle*) bad "routine frontmatter has no title: $rel" ;; esac
+  case "$res" in *nodesc*)  bad "routine frontmatter has no description: $rel" ;; esac
 done
 
 [ "$fail" -eq 0 ] && echo "✓ hygiene check passed"
