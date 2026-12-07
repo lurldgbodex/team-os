@@ -75,7 +75,7 @@ Non-interactive: `./install.sh --yes`. Keep your own status line: `./install.sh 
 - `/team-os:routines` lists the read-only routines and schedules one, such as a weekday PR digest, after you confirm the time and method.
 - `/team-os:stats` shows how often the guard blocked something and how many of your PRs close an issue.
 - Try asking Claude to read `.env`: the guard blocks it and says why.
-- Tickets are GitHub Issues. The GitHub connector is optional (connect it at claude.ai/settings/connectors, then run `/mcp`); without it the skills use the `gh` CLI.
+- Tickets are GitHub Issues by default. The GitHub connector is optional (connect it at claude.ai/settings/connectors, then run `/mcp`); without it the skills use the `gh` CLI. To use Jira instead, set `TRACKER=jira` (and `JIRA_PROJECT=KEY`) in `~/.claude/team-os/config.env`, or put a `Tracker: jira` line in a repo's `CLAUDE.md`; the skills then use the Atlassian connector. `/team-os:stats` counts only PRs that close a GitHub issue.
 
 ## Updating
 
