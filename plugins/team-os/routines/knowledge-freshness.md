@@ -20,7 +20,10 @@ A weekly check that the shared knowledge pages are still verified, with an owner
    If none has those files, say this routine needs the Team OS repo and stop.
 2. Run `bin/hygiene.sh` from the root. Collect:
    - pages over the limit: the lines starting with `!` ("knowledge page last verified ...");
-   - pages with a missing or invalid `Last verified` line: the lines starting with `✗`.
+   - pages with a missing or invalid `Last verified` line: the `✗` lines that contain `knowledge page`;
+   - any other `✗` line is not a page problem: list it under **Not checked** as "hygiene error: <line>".
+
+   Hygiene exits 1 when any `✗` line exists, so a non-zero exit is expected then and is not by itself a failure. Only a missing script or no output is.
 3. Find pages due soon. For each `plugins/team-os/knowledge/*.md`, skip `index.md` and pages whose frontmatter has `template: true`. Take the first line outside ``` fences that looks like `Last verified: YYYY-MM-DD by <owner>`. Due soon means the date plus the limit falls within the next `SOON_DAYS` days and the page is not overdue. For example, with a 90-day limit, a page verified 80 days ago is due in 10 days. Work it out with `date` or by counting days from the dates.
 4. Report the owner (the name after `by`) and the path for every page listed.
 
