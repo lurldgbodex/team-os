@@ -72,6 +72,8 @@ Order of groups: **Breaking changes**, Features (`feat`), Fixes (`fix`), Perform
 
 Show the notes and the suggested version. Write nothing yet. Under them, add **Not checked** (shown in chat, not written to a file): PRs that could not be found, non-Conventional subjects and API errors.
 
+If the suggested version is unknown or the current version is a prerelease, ask for the version first; options (a) and (b) need one.
+
 Then ask which output: (a) `CHANGELOG.md`, (b) a draft GitHub release, or (c) neither, notes in chat only. Only an explicit answer counts.
 
 ## 6. On approval
