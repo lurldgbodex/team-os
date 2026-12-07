@@ -171,3 +171,104 @@ run_real_folder_hygiene() {
   [ "$status" -eq 0 ]
   [[ "$output" != *"in the future"* ]]
 }
+
+# Replace the sandbox routines folder with one file, r.md, holding $1.
+fixture_routine() {
+  R="$WORK_REPO/plugins/team-os/routines"
+  rm -rf "$R"
+  mkdir -p "$R"
+  printf '%s\n' "$1" > "$R/r.md"
+}
+
+@test "a routine with a title and description passes" {
+  fixture_routine $'---\ntitle: A routine\ndescription: Reports something.\nschedule: "1 2 * * 1"\n---\nBody'
+  run_real_folder_hygiene
+  [ "$status" -eq 0 ]
+}
+
+@test "a routine with CRLF line endings is read like LF" {
+  fixture_routine $'---\r\ntitle: A routine\r\ndescription: Reports something.\r\n---\r\nBody\r'
+  run_real_folder_hygiene
+  [ "$status" -eq 0 ]
+}
+
+@test "a CRLF routine whose title is only a carriage return fails" {
+  fixture_routine $'---\r\ntitle:\r\ndescription: Reports something.\r\n---\r'
+  run hygiene
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"no title"*"r.md"* ]]
+}
+
+@test "a routine without a title fails and is named" {
+  fixture_routine $'---\ndescription: Reports something.\n---\nBody'
+  run hygiene
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"no title"*"r.md"* ]]
+}
+
+@test "a routine with an empty title fails" {
+  fixture_routine $'---\ntitle:   \ndescription: Reports something.\n---\nBody'
+  run hygiene
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"no title"*"r.md"* ]]
+}
+
+@test "a routine with an empty quoted title fails" {
+  fixture_routine $'---\ntitle: ""\ndescription: Reports something.\n---\nBody'
+  run hygiene
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"no title"*"r.md"* ]]
+}
+
+@test "a routine with an empty single-quoted description fails" {
+  fixture_routine $'---\ntitle: A routine\ndescription: \'\'\n---\nBody'
+  run hygiene
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"no description"*"r.md"* ]]
+}
+
+@test "a routine whose quoted title has text passes" {
+  fixture_routine $'---\ntitle: "PR digest"\ndescription: Reports something.\n---\nBody'
+  run_real_folder_hygiene
+  [ "$status" -eq 0 ]
+}
+
+@test "a routine without a description fails and is named" {
+  fixture_routine $'---\ntitle: A routine\n---\nBody'
+  run hygiene
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"no description"*"r.md"* ]]
+}
+
+@test "a title only in the body of a routine does not count" {
+  fixture_routine $'---\ndescription: Reports something.\n---\ntitle: In the body'
+  run hygiene
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"no title"*"r.md"* ]]
+}
+
+@test "a routine with no frontmatter fails" {
+  fixture_routine $'# A routine\n\ntitle: x\ndescription: y'
+  run hygiene
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"no frontmatter"*"r.md"* ]]
+}
+
+@test "a routine with unclosed frontmatter fails" {
+  fixture_routine $'---\ntitle: A routine\ndescription: Reports something.'
+  run hygiene
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"not closed"*"r.md"* ]]
+}
+
+@test "an empty routines folder passes" {
+  mkdir -p "$WORK_REPO/plugins/team-os/routines"
+  run_real_folder_hygiene
+  [ "$status" -eq 0 ]
+}
+
+@test "the real routines pass" {
+  run_real_folder_hygiene
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"routine"* ]]
+}
