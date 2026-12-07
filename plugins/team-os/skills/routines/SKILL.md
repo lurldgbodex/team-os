@@ -41,7 +41,7 @@ First list the session schedules with `CronList` and the cloud tasks with the `s
 
 Then, after the confirmation:
 
-- Prepare the prompt text: the file body without the frontmatter. `${CLAUDE_PLUGIN_ROOT}` is not set when a scheduled prompt runs later, so for a session schedule replace every `${CLAUDE_PLUGIN_ROOT}` in it with this plugin's absolute path. For `/schedule` leave it: a cloud run has no local path and the routine falls back to the repo it runs in.
+- Prepare the prompt text: the file body without the frontmatter. `${CLAUDE_PLUGIN_ROOT}` is not set when a scheduled prompt runs later, so for a session schedule replace every `${CLAUDE_PLUGIN_ROOT}` in it with this plugin's absolute path. For `/schedule` leave it: a cloud run has no local path and the routine falls back to the repo it runs in. For `stale-prs` with a session schedule, a session fires in whatever folder it is in, so ask which repo to use (suggest the current one) and add a first line `Repo: <owner/repo>` to the prompt. The value must match `^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$`; if it does not, ask again.
 - `/schedule`: use the `schedule` skill with the routine's prompt text and the confirmed cron expression.
 - Session schedule: use the `CronCreate` tool with the confirmed cron expression, `recurring: true`, and the routine's prompt text.
 
