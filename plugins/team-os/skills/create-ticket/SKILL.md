@@ -34,7 +34,7 @@ mkdir -p "$d" && touch "$f" && tmp="$(mktemp "$d/.config.env.XXXXXX")" \
 - Run `git remote get-url origin` and work out `owner/repo`. If this is not a git repository, ask which `owner/repo` the issue belongs to.
 - Check the issue does not already exist: search open issues with the GitHub connector (`search_issues`), or `gh issue list --search "<keywords>" --state open`. If something close exists, show it and ask whether to use it instead.
 
-**Jira mode**: use the Jira project key instead of `owner/repo`. Check for duplicates with a JQL search in the project, using keywords from the engineer's description only, and show anything close.
+**Jira mode**: use the Jira project key instead of `owner/repo`. Check for duplicates with a JQL search in the project. The project key in the JQL is the validated key. Take keywords from the engineer's description only, keep just letters, digits and spaces (drop everything else), and put them in a quoted `text ~ "..."` clause. Show anything close.
 
 ## 2. Ground it in the code
 
