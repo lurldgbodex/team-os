@@ -37,13 +37,13 @@ Wait for an explicit yes to the routine, the time and the method. A silent or un
 
 ## 4. Set up
 
-First list the existing schedules and loops. If one already runs the same routine, say so and ask what to do. Never edit or delete an existing schedule without asking.
+First list the session schedules with `CronList` and the cloud tasks with the `schedule` skill's list. If one already runs the same routine (match the routine's title in the prompt), say so and ask what to do. Never edit or delete an existing schedule without asking.
 
 Then, after the confirmation:
 
 - Prepare the prompt text: the file body without the frontmatter. `${CLAUDE_PLUGIN_ROOT}` is not set when a scheduled prompt runs later, so for a session schedule replace every `${CLAUDE_PLUGIN_ROOT}` in it with this plugin's absolute path. For `/schedule` leave it: a cloud run has no local path and the routine falls back to the repo it runs in.
 - `/schedule`: use the `schedule` skill with the routine's prompt text and the confirmed cron expression.
-- Session schedule: use the `CronCreate` tool with the confirmed cron expression, `recurring: true`, and the routine's prompt text. List existing ones with `CronList`.
+- Session schedule: use the `CronCreate` tool with the confirmed cron expression, `recurring: true`, and the routine's prompt text.
 
 Report what was created and when it next runs, exactly as the tool reports it. If the tool fails, say so and do not retry with different settings without asking.
 
