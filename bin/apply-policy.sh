@@ -13,12 +13,13 @@
 #                          (macOS: /Library/Application Support/ClaudeCode)
 #
 # What it touches:
-#   $CLAUDE_HOME/settings.json            permissions.deny / permissions.ask
+#   $CLAUDE_HOME/settings.json            permissions.deny / permissions.ask, and
+#                                         attribution (commit/PR attribution off)
 #   $CLAUDE_HOME/CLAUDE.md                one marked block of behaviour rules
 #   $CLAUDE_HOME/team-os/managed-rules.json   what we added (so removal is exact)
 #
 # --enforced touches only <managed dir>/managed-settings.d/50-team-os.json (deny/ask
-# rules, marketplace, enabled plugin). It may run as root, so it never writes
+# rules, attribution, marketplace, enabled plugin). It may run as root, so it never writes
 # under $CLAUDE_HOME.
 
 set -euo pipefail
@@ -80,6 +81,7 @@ if [ "${mode#enforced}" != "$mode" ]; then
     jq -n --argjson d "$(rules_of deny)" --argjson a "$(rules_of ask)" \
       --arg repo "$REPO_DIR" --arg mp "$MARKETPLACE_NAME" --arg pl "$PLUGIN_NAME" '{
         permissions: {deny: $d, ask: $a},
+        attribution: {commit: "", pr: ""},
         extraKnownMarketplaces: {($mp): {source: {source: "directory", path: $repo}}},
         enabledPlugins: {"\($pl)@\($mp)": true}
       }'
@@ -152,7 +154,9 @@ remove_managed_permissions() {
     .permissions.ask  = ((.permissions.ask  // []) - $a) |
     if (.permissions.deny | length) == 0 then del(.permissions.deny) else . end |
     if (.permissions.ask  | length) == 0 then del(.permissions.ask)  else . end |
-    if (.permissions | length) == 0 then del(.permissions) else . end
+    if (.permissions | length) == 0 then del(.permissions) else . end |
+    if ($m[0].attribution // false) == true and .attribution == {"commit": "", "pr": ""}
+      then del(.attribution) else . end
   ' --slurpfile m "$MANAGED"
 }
 
@@ -184,7 +188,15 @@ write_settings '
   .permissions.ask  = ((.permissions.ask  // []) + $a | unique)
 ' --argjson d "$new_deny" --argjson a "$new_ask"
 
-jq -n --argjson d "$new_deny" --argjson a "$new_ask" '{deny: $d, ask: $a}' > "$MANAGED"
+# Turn off Claude's commit and PR attribution unless the engineer set their own.
+set_attribution=false
+if jq -e 'has("attribution") | not' "$SETTINGS" >/dev/null; then
+  write_settings '.attribution = {"commit": "", "pr": ""}'
+  set_attribution=true
+fi
+
+jq -n --argjson d "$new_deny" --argjson a "$new_ask" --argjson t "$set_attribution" \
+  '{deny: $d, ask: $a, attribution: $t}' > "$MANAGED"
 
 # Behaviour rules -> one marked block in CLAUDE.md
 strip_block
