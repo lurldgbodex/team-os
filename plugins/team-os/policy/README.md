@@ -31,6 +31,7 @@ One short Markdown file per always-on instruction (one or two sentences each).
 `bin/apply-policy.sh` merges them into the engineer's own Claude settings:
 
 - Permission rules are added to `~/.claude/settings.json` (`permissions.deny` / `permissions.ask`). Rules the engineer already had are never removed.
+- `attribution` is set to `{"commit":"","pr":""}` in `~/.claude/settings.json` (no Claude co-author trailer or "Generated with Claude Code" line) unless the engineer already has their own value. Removal takes it out only if Team OS added it.
 - Behaviour rules are written into a marked block in `~/.claude/CLAUDE.md`.
 - The ids of everything Team OS added are recorded in `~/.claude/team-os/managed-rules.json`, so removal takes out only Team OS rules.
 
