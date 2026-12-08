@@ -4,7 +4,7 @@ Read this file first. Open only the documents that match the question.
 
 | Document | Read it when |
 |---|---|
-| `standards.md` | Writing or reviewing code, naming things, writing tests, committing, opening PRs |
+| `standards.md` | Writing or reviewing code, naming things, writing tests, writing database migrations, committing, opening PRs |
 | `standards-go.md` | Questions about Go standards, or writing or reviewing Go code (repo has `go.mod`). Read with `standards.md` |
 | `standards-flutter.md` | Questions about Flutter standards, or writing or reviewing Flutter code (repo has `pubspec.yaml` with a `flutter` dependency). Read with `standards.md` |
 | `standards-java.md` | Questions about Java standards, or writing or reviewing Java code (repo root has `pom.xml` or `build.gradle(.kts)` with `src/main/java`). Read with `standards.md` |

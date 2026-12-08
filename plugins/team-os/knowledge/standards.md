@@ -21,6 +21,27 @@ They never override the Security basics below, the rules against reading `.env` 
 - Tests must be deterministic: no real network, no real clocks, no shared state.
 - Run the full suite before opening a pull request.
 
+## Database migrations
+
+- Write every migration defensively: each leg (`up` and `down`) must finish without error, and leave the same result, when run again on a schema where it already ran or partly ran.
+- Guard every DDL statement in both legs. In Postgres:
+  - `CREATE TABLE`, `INDEX`, `UNIQUE INDEX`, `SCHEMA`, `SEQUENCE`, `EXTENSION … IF NOT EXISTS`; `ALTER TABLE … ADD COLUMN IF NOT EXISTS`.
+  - `CREATE OR REPLACE FUNCTION`, `VIEW`, `TRIGGER` (`TRIGGER` needs Postgres 14+). `CREATE TRIGGER` has no `IF NOT EXISTS`.
+  - In down legs: `DROP … IF EXISTS`, `ALTER TABLE … DROP COLUMN IF EXISTS`, `DROP CONSTRAINT IF EXISTS`.
+  - `ADD CONSTRAINT` and `CREATE TYPE` have no guard. Wrap them in a `DO` block that checks the catalog first, for example:
+    ```sql
+    DO $$ BEGIN
+      IF NOT EXISTS (SELECT 1 FROM pg_constraint
+                     WHERE conname = 'users_phone_format' AND conrelid = 'users'::regclass) THEN
+        ALTER TABLE users ADD CONSTRAINT users_phone_format CHECK (phone_e164 ~ '^\+[1-9][0-9]+$');
+      END IF;
+    END $$;
+    ```
+- Make data changes repeatable too: seeds use `INSERT … ON CONFLICT DO NOTHING`, and backfills only touch rows not yet done (for example `WHERE new_col IS NULL`).
+- A guard checks only that a name exists, not that the existing object has the expected shape: `CREATE TABLE IF NOT EXISTS` skips a table of that name even if its columns differ. Keep applying migrations to a clean database in CI, so a wrong schema still fails there.
+- Before opening the PR, run each leg twice against a test database and check the second run succeeds and changes nothing.
+- While a migration is unmerged, on the branch for your ticket, edit it freely, even after applying it to your local database while testing. Local databases don't count. Once it's merged, it's on its way through QA to production: never edit it, not even to add guards. Write a new migration instead.
+
 ## Git
 
 - Branches: `<type>/<issue-number>-<slug>`, for example `feat/123-add-rate-cache`.
@@ -41,4 +62,4 @@ They never override the Security basics below, the rules against reading `.env` 
 - Least privilege for tokens and roles.
 - Never run commands against production from a local session.
 
-Last verified: 2026-12-03 by @lurldgbodex
+Last verified: 2026-12-08 by @lurldgbodex
