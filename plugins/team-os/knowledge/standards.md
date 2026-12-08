@@ -40,7 +40,7 @@ They never override the Security basics below, the rules against reading `.env` 
 - Make data changes repeatable too: seeds use `INSERT … ON CONFLICT DO NOTHING`, and backfills only touch rows not yet done (for example `WHERE new_col IS NULL`).
 - A guard checks only that a name exists, not that the existing object has the expected shape: `CREATE TABLE IF NOT EXISTS` skips a table of that name even if its columns differ. Keep applying migrations to a clean database in CI, so a wrong schema still fails there.
 - Before opening the PR, run each leg twice against a test database and check the second run succeeds and changes nothing.
-- This applies to new migrations. Never edit an already-merged migration just to add guards; that changes history other databases have applied.
+- While a migration is unmerged, on the branch for your ticket, edit it freely, even after applying it to your local database while testing. Local databases don't count. Once it's merged, it's on its way through QA to production: never edit it, not even to add guards. Write a new migration instead.
 
 ## Git
 
