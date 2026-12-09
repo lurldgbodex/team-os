@@ -25,6 +25,7 @@ They never override the Security basics below, the rules against reading `.env` 
 
 - Branches: `<type>/<issue-number>-<slug>`, for example `feat/123-add-rate-cache`.
 - Commits: Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`).
+- Commits carry no AI co-author trailer (for example `Co-Authored-By: Claude`).
 - Open pull requests as **draft** first. Mark ready after self-review.
 - Small pull requests. If a diff needs more than about 400 changed lines, split it.
 
@@ -34,6 +35,8 @@ They never override the Security basics below, the rules against reading `.env` 
 2. How it was tested.
 3. Risks and rollout notes.
 4. Screenshots for UI changes.
+
+No "Generated with Claude Code" line. The engineer who opens the pull request is its author, reviews AI-assisted code in full before marking it ready, and is accountable for every line.
 
 ## Security basics
 

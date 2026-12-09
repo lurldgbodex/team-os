@@ -65,11 +65,12 @@ Two kinds of rule, one tiny file each, so every change is a one-file pull reques
 
 `bin/apply-policy.sh` merges them into the engineer's own files:
 - `permissions.deny` / `permissions.ask` in `~/.claude/settings.json`
+- `attribution` in `~/.claude/settings.json` (Claude commit/PR attribution off, unless the engineer set their own)
 - one marked block in `~/.claude/CLAUDE.md`
 - a ledger `~/.claude/team-os/managed-rules.json` of exactly what was added
 
 Design properties: **additive** (nothing the engineer had is removed), **idempotent** (re-applying changes nothing), **reversible** (the ledger makes removal exact).
-**Enforced mode** (opt-in, `install.sh --enforced`) writes one Team OS-owned drop-in, `managed-settings.d/50-team-os.json`, in Claude Code's managed settings directory (`/etc/claude-code` on Linux/WSL, `/Library/Application Support/ClaudeCode` on macOS). It holds the same deny/ask rules plus the marketplace and `enabledPlugins`, so engineers cannot remove the rules or disable the plugin. The file is the record of what enforced mode added, so removal deletes just that file. It needs admin rights; `refresh.sh` rewrites it when writable and otherwise warns with the command to run. See https://code.claude.com/docs/en/managed-settings.md.
+**Enforced mode** (opt-in, `install.sh --enforced`) writes one Team OS-owned drop-in, `managed-settings.d/50-team-os.json`, in Claude Code's managed settings directory (`/etc/claude-code` on Linux/WSL, `/Library/Application Support/ClaudeCode` on macOS). It holds the same deny/ask rules and `attribution`, plus the marketplace and `enabledPlugins`, so engineers cannot remove the rules or disable the plugin. The file is the record of what enforced mode added, so removal deletes just that file. It needs admin rights; `refresh.sh` rewrites it when writable and otherwise warns with the command to run. See https://code.claude.com/docs/en/managed-settings.md.
 
 Hooks and permission rules overlap on purpose: permission rules are the simple declarative layer; the guard hook handles patterns permission matching cannot express (piped installers, force flags anywhere in a command).
 
