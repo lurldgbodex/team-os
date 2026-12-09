@@ -109,6 +109,8 @@ apply()  { "$WORK_REPO/bin/apply-policy.sh" "$@"; }
   apply
   run jq -c '.attribution' "$CLAUDE_HOME/settings.json"
   [ "$output" = '{"commit":"","pr":""}' ]
+  run jq '.attribution' "$CLAUDE_HOME/team-os/managed-rules.json"
+  [ "$output" = "true" ]
 }
 
 @test "apply and remove keep the engineer's own attribution" {
@@ -116,6 +118,8 @@ apply()  { "$WORK_REPO/bin/apply-policy.sh" "$@"; }
   apply
   run jq -c '.attribution' "$CLAUDE_HOME/settings.json"
   [ "$output" = '{"commit":"Assisted-by: AI"}' ]
+  run jq '.attribution' "$CLAUDE_HOME/team-os/managed-rules.json"
+  [ "$output" = "false" ]
   apply --remove
   run jq -c '.attribution' "$CLAUDE_HOME/settings.json"
   [ "$output" = '{"commit":"Assisted-by: AI"}' ]
@@ -222,6 +226,16 @@ managed_file() { echo "$TEAM_OS_MANAGED_DIR/managed-settings.d/50-team-os.json";
   [ -z "$output" ]
   echo '{"id":"deny-x","type":"deny","rule":"Bash(x:*)","why":"w","owner":"o"}' \
     > "$WORK_REPO/plugins/team-os/policy/rules/deny-x.json"
+  run apply --enforced --check
+  [ "$status" -eq 1 ]
+}
+
+@test "enforced check reports a file without attribution as stale" {
+  export TEAM_OS_MANAGED_DIR="$SANDBOX/managed"
+  apply --enforced
+  f="$(managed_file)"
+  jq 'del(.attribution)' "$f" > "$SANDBOX/no-attr.json"
+  cp "$SANDBOX/no-attr.json" "$f"
   run apply --enforced --check
   [ "$status" -eq 1 ]
 }
