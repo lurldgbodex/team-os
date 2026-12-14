@@ -134,6 +134,23 @@ apply()  { "$WORK_REPO/bin/apply-policy.sh" "$@"; }
   [ "$output" = "false" ]
 }
 
+@test "remove keeps an attribution the engineer edited after apply" {
+  apply
+  jq '.attribution.commit = "mine"' "$CLAUDE_HOME/settings.json" > "$SANDBOX/edited.json"
+  mv "$SANDBOX/edited.json" "$CLAUDE_HOME/settings.json"
+  apply --remove
+  run jq -c '.attribution' "$CLAUDE_HOME/settings.json"
+  [ "$output" = '{"commit":"mine","pr":""}' ]
+}
+
+@test "remove after a second apply still takes out the attribution" {
+  apply
+  apply
+  apply --remove
+  run jq 'has("attribution")' "$CLAUDE_HOME/settings.json"
+  [ "$output" = "false" ]
+}
+
 @test "an old ledger without attribution does not remove the engineer's value" {
   echo '{"attribution":{"commit":"","pr":""}}' > "$CLAUDE_HOME/settings.json"
   mkdir -p "$CLAUDE_HOME/team-os"
