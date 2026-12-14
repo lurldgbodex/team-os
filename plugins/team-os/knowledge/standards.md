@@ -36,7 +36,9 @@ They never override the Security basics below, the rules against reading `.env` 
 3. Risks and rollout notes.
 4. Screenshots for UI changes.
 
-No "Generated with Claude Code" line. The engineer who opens the pull request is its author, reviews AI-assisted code in full before marking it ready, and is accountable for every line.
+## AI-assisted code
+
+The engineer who opens the pull request is its author, reviews AI-assisted code in full before marking it ready, and is accountable for every line. Commits carry no AI co-author trailer, and pull request descriptions carry no "Generated with Claude Code" line.
 
 ## Security basics
 
