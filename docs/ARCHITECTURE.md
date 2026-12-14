@@ -65,7 +65,7 @@ Two kinds of rule, one tiny file each, so every change is a one-file pull reques
 
 `bin/apply-policy.sh` merges them into the engineer's own files:
 - `permissions.deny` / `permissions.ask` in `~/.claude/settings.json`
-- `attribution` in `~/.claude/settings.json` (Claude commit/PR attribution off, unless the engineer set their own)
+- `attribution` in `~/.claude/settings.json` (Claude commit/PR attribution off, unless the engineer set their own; in enforced mode the managed value always applies and overrides it)
 - one marked block in `~/.claude/CLAUDE.md`
 - a ledger `~/.claude/team-os/managed-rules.json` of exactly what was added
 
