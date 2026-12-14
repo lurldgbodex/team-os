@@ -190,7 +190,7 @@ write_settings '
 
 # Turn off Claude's commit and PR attribution unless the engineer set their own.
 set_attribution=false
-if jq -e 'has("attribution") | not' "$SETTINGS" >/dev/null; then
+if jq -e '.attribution == null' "$SETTINGS" >/dev/null; then
   write_settings '.attribution = {"commit": "", "pr": ""}'
   set_attribution=true
 fi

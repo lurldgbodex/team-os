@@ -125,6 +125,15 @@ apply()  { "$WORK_REPO/bin/apply-policy.sh" "$@"; }
   [ "$output" = '{"commit":"Assisted-by: AI"}' ]
 }
 
+@test "apply treats a null attribution as unset" {
+  echo '{"attribution":null}' > "$CLAUDE_HOME/settings.json"
+  apply
+  run jq -c '.attribution' "$CLAUDE_HOME/settings.json"
+  [ "$output" = '{"commit":"","pr":""}' ]
+  run jq '.attribution' "$CLAUDE_HOME/team-os/managed-rules.json"
+  [ "$output" = "true" ]
+}
+
 @test "remove takes out the attribution Team OS added" {
   apply
   apply --remove
