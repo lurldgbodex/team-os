@@ -26,6 +26,7 @@ They never override the Security basics below, the rules against reading `.env` 
 - Write every migration defensively: each leg (`up` and `down`) must finish without error, and leave the same result, when run again on a schema where it already ran or partly ran.
 - Guard every DDL statement in both legs. In Postgres:
   - `CREATE TABLE`, `INDEX`, `UNIQUE INDEX`, `SCHEMA`, `SEQUENCE`, `EXTENSION … IF NOT EXISTS`; `ALTER TABLE … ADD COLUMN IF NOT EXISTS`.
+  - `CREATE INDEX CONCURRENTLY` is the exception: a failed build leaves an invalid index, which `IF NOT EXISTS` then skips. Run `DROP INDEX CONCURRENTLY IF EXISTS` first, and run both outside a transaction.
   - `CREATE OR REPLACE FUNCTION`, `VIEW`, `TRIGGER` (`TRIGGER` needs Postgres 14+). `CREATE TRIGGER` has no `IF NOT EXISTS`.
   - In down legs: `DROP … IF EXISTS`, `ALTER TABLE IF EXISTS … DROP COLUMN IF EXISTS`, `ALTER TABLE IF EXISTS … DROP CONSTRAINT IF EXISTS`. The table needs its own `IF EXISTS` because an earlier run may already have dropped it.
   - `ADD CONSTRAINT` and `CREATE TYPE` have no guard. Wrap them in a `DO` block that checks the catalog first, for example:
