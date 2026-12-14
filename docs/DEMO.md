@@ -52,8 +52,8 @@ Show settings restored, personal notes kept. Re-run `./install.sh` to show it is
 ## 10. Tests and architecture (1 min)
 Run `bin/test.sh`. Open `docs/ARCHITECTURE.md` for the layers, data flows and trade-offs.
 
-## 11. The ask (1 min)
-Pilot with 3-5 engineers for two weeks. Measure: time to onboard, PRs opened through the workflow, guardrail blocks, feedback. Then the roadmap: debug and PR-review skills, Sentry connector, more agents, Windows installer, CI check that agent model pins match policy, a `contribute` command to promote personal notes into the shared bundle.
+## 11. Next steps (1 min)
+Show the "Adopt it for your team" section of `README.md`: make your own copy, replace the starter rules and knowledge, then have everyone clone it and run `./install.sh`. Agree who owns the rules and the knowledge pages, and which project gets the first page with `/team-os:onboard-repo`. After a few weeks, run `/team-os:stats` to see what the guard blocks and which rules need a second look.
 
 ## If something goes wrong
 | Problem | Recovery |
