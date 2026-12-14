@@ -29,7 +29,7 @@ They never override the Security basics below, the rules against reading `.env` 
   - `CREATE INDEX CONCURRENTLY` is the exception: a failed build leaves an invalid index, which `IF NOT EXISTS` then skips. Run `DROP INDEX CONCURRENTLY IF EXISTS` first, and run both outside a transaction.
   - `CREATE OR REPLACE FUNCTION`, `VIEW`, `TRIGGER` (`TRIGGER` needs Postgres 14+). `CREATE TRIGGER` has no `IF NOT EXISTS`.
   - In down legs: `DROP … IF EXISTS`, `ALTER TABLE IF EXISTS … DROP COLUMN IF EXISTS`, `ALTER TABLE IF EXISTS … DROP CONSTRAINT IF EXISTS`. The table needs its own `IF EXISTS` because an earlier run may already have dropped it.
-  - `ADD CONSTRAINT` and `CREATE TYPE` have no guard. Wrap them in a `DO` block that checks the catalog first, for example:
+  - Anything without a built-in guard, such as `ADD CONSTRAINT`, `CREATE TYPE` and `RENAME`, goes in a `DO` block that checks the catalog first (`pg_constraint`, `pg_type`, or `pg_attribute` for columns), for example:
     ```sql
     DO $$ BEGIN
       IF NOT EXISTS (SELECT 1 FROM pg_constraint
