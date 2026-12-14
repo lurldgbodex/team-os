@@ -1,6 +1,6 @@
 # TypeScript standards
 
-Adds to `standards.md`; does not repeat or override it. Starter rules for the POC; the TypeScript owners replace them via pull request.
+Adds to `standards.md`; does not repeat or override it. Starter rules; the TypeScript owners replace them via pull request.
 
 Applies when the repo has `tsconfig.json`, or `typescript` in `package.json`.
 
