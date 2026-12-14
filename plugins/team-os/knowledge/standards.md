@@ -27,7 +27,7 @@ They never override the Security basics below, the rules against reading `.env` 
 - Guard every DDL statement in both legs. In Postgres:
   - `CREATE TABLE`, `INDEX`, `UNIQUE INDEX`, `SCHEMA`, `SEQUENCE`, `EXTENSION … IF NOT EXISTS`; `ALTER TABLE … ADD COLUMN IF NOT EXISTS`.
   - `CREATE OR REPLACE FUNCTION`, `VIEW`, `TRIGGER` (`TRIGGER` needs Postgres 14+). `CREATE TRIGGER` has no `IF NOT EXISTS`.
-  - In down legs: `DROP … IF EXISTS`, `ALTER TABLE … DROP COLUMN IF EXISTS`, `DROP CONSTRAINT IF EXISTS`.
+  - In down legs: `DROP … IF EXISTS`, `ALTER TABLE IF EXISTS … DROP COLUMN IF EXISTS`, `ALTER TABLE IF EXISTS … DROP CONSTRAINT IF EXISTS`. The table needs its own `IF EXISTS` because an earlier run may already have dropped it.
   - `ADD CONSTRAINT` and `CREATE TYPE` have no guard. Wrap them in a `DO` block that checks the catalog first, for example:
     ```sql
     DO $$ BEGIN
