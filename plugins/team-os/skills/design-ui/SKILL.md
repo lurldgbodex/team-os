@@ -24,11 +24,11 @@ Repo rules and tokens win over a design system where they conflict. Report the c
 
 ## 2. If a design already exists
 
-Show its link and where you found it, then ask whether to use it or generate a new one. Generate nothing until the engineer answers. If they use it, return that link as the result. A design of the same screen that does not show this change still counts: link it and say what is missing. If a new design cannot be made (step 3), use the existing link without asking. A design of a different screen is reference, not a match. An artifact found only by its title is a possible match, so say so.
+Show its link and where you found it. Then do the check in step 3. If a new design cannot be made, say so and use the existing link without asking. If it can, ask whether to use the existing design or generate a new one, and generate nothing until the engineer answers. If they use it, return that link as the result. A design of the same screen that does not show this change still counts: link it and say what is missing. A design of a different screen is reference, not a match. An artifact found only by its title is a possible match, so say so.
 
 ## 3. Check Claude Design is available
 
-Do this only when a new design is needed, and before generating anything. An existing design can be linked without it. You need two things:
+Do this before you offer or generate a new design. An existing design can be linked without it. You need two things:
 
 - Artifact tools that can create an artifact from a type: the built-in Artifact tool, or an artifacts MCP server. Tools may be deferred, so search for them first. Names differ between setups. Examples: `guide` with a design intent, `list_types`, `create_from_type`, `publish_files`.
 - A type titled "Design" that the account can see. Never hardcode a type ID or URL.
@@ -43,7 +43,7 @@ If either is missing, say so and say why. Do not substitute another tool, a plai
 - Use the repo's real token values, fonts and component names. Where the repo has no token for something, choose a value and list it as an assumption. If the repo has no tokens at all, say so and list the whole look as an assumption.
 - Size the artboards for the platform the repo targets (phone, web).
 
-**Safety.** The canvas is stored on claude.ai, outside the repo. Use made-up placeholder data only. Put in no secrets, tokens, internal hostnames, or real customer or personal data, even if they appear in the issue, fixtures or screenshots. Check the canvas title, the notes and the text of every artboard for these before publishing.
+**Safety.** The canvas is stored on claude.ai, outside the repo. Use made-up placeholder data only. Put in no secrets, tokens, internal hostnames, or real customer or personal data, even if they appear in the issue, fixtures or screenshots. Never copy logs, stack traces or incident evidence onto the canvas. Check the canvas title, the notes and the text of every artboard for these before publishing.
 
 If creating or publishing fails part way, say what exists (with a link if there is one) and what is missing. Never report a link to an empty canvas as a finished design.
 
@@ -70,7 +70,7 @@ Standalone, offer the block for the engineer to add to the issue. Never edit or 
 
 ## 6. Changes
 
-If the engineer asks for changes to a proposal this skill made, update the SAME canvas. Read it again first, because people may have edited it by hand. Do not make a second canvas. Report what changed.
+If the engineer asks for changes to a proposal this skill made, update the SAME canvas. If it was made in an earlier session, find it by its `Proposal:` title or ask for the link. Read it again first, because people may have edited it by hand. Do not make a second canvas. Report what changed.
 
 Never edit an existing design found in step 2: it may be the source of truth. If the engineer wants it changed, offer a new proposal canvas based on it.
 

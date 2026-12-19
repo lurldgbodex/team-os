@@ -256,7 +256,7 @@ A skill is a workflow you start by typing its name in Claude Code. `<...>` is re
 
 Turns a rough description into a GitHub issue with a problem, proposed change, acceptance criteria, scope and test notes. It looks for duplicates first, reads the code so the ticket names real files, and suggests splitting work that is too big for one pull request.
 
-If the work changes what users see, it also drafts a design with [`design-ui`](#design-ui) and puts the link in the issue. Say "no design" to skip it.
+If the work changes what users see, it also drafts a design with [`design-ui`](#design-ui) and puts the link in the issue. It creates that private canvas without asking first, unless the screen already has a design. Say "no design" to skip it.
 
 ```
 /team-os:create-ticket add FX rate caching
