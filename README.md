@@ -73,7 +73,7 @@ For design decisions, data flows and known limits, see [docs/ARCHITECTURE.md](do
 | macOS, Linux | Supported |
 | Windows | Use WSL or Git Bash. In Git Bash, install `jq` yourself. [Enforced mode](#enforced-mode) is not supported on Windows |
 
-Tickets are GitHub Issues, so the workflow skills expect your project to be on GitHub.
+Tickets are GitHub Issues by default, and the workflow skills expect your code to be on GitHub. To track tickets in Jira instead, set `TRACKER=jira` (and `JIRA_PROJECT=KEY`) in `~/.claude/team-os/config.env`, or use the [per-repository settings](#per-repository-settings). The ticket skills then use the Atlassian connector. `/team-os:stats` counts only pull requests that close a GitHub issue.
 
 ## Adopt it for your team
 
@@ -579,6 +579,8 @@ Add these to `CLAUDE.md` at the root of a project, or to `AGENTS.md` if it has n
 |---|---|
 | ``Test command: `pytest` `` | Tells the [stop check](#stop-check) which command runs your tests. The backticks are required |
 | `Format on edit: off` | Turns off [formatting](#format-on-edit) |
+| `Tracker: jira` or `Tracker: github` | Where this repository's tickets live. It wins over `TRACKER` in `config.env` |
+| `Jira project: KEY` | The Jira project to use when the tracker is Jira |
 
 An empty `.team-os-no-format` file at the root also turns off formatting.
 
