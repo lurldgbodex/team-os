@@ -20,7 +20,7 @@ The ticket system is **GitHub Issues** in the repository you are standing in.
 - Look at the code the work touches (read-only) so the ticket names real files, modules or endpoints. Do not guess names.
 - If the description is ambiguous in a way that changes the scope, ask **one** short question. Otherwise carry on.
 - UI check: does the work build or change something a user sees (a new or changed screen, layout, component or visual state)? Backend, API, CLI, build, docs, refactors with no visible change, and a bug fix that only restores the intended look are not UI work. If it is unclear, that is the case for the one short question above. For work with no UI, carry on and do not mention design.
-- For UI work, unless the engineer said to skip the design, follow `/team-os:design-ui` with the description and what you already found in the code, so it does not repeat the reading. Do this before drafting. It does not ask first, except when a design already exists. If Claude Design is unavailable or fails, say so in one line and continue without a design.
+- For UI work, unless the engineer said to skip the design, follow `/team-os:design-ui` with the description and what you already found in the code, so it does not repeat the reading. Do this before drafting. It does not ask first, except when a design already exists. If Claude Design is unavailable or fails, say so in one line and continue without a new design. Still link an existing design of the screen if there is one.
 
 ## 3. Draft the issue
 

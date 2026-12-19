@@ -24,7 +24,7 @@ Repo rules and tokens win over a design system where they conflict. Report the c
 
 ## 2. If a design already exists
 
-Show its link and where you found it, then ask whether to use it or generate a new one. Generate nothing until the engineer answers. If they use it, return that link as the result. A design of a different screen is reference, not a match. An artifact found only by its title is a possible match, so say so.
+Show its link and where you found it, then ask whether to use it or generate a new one. Generate nothing until the engineer answers. If they use it, return that link as the result. A design of the same screen that does not show this change still counts: link it and say what is missing. If a new design cannot be made (step 3), use the existing link without asking. A design of a different screen is reference, not a match. An artifact found only by its title is a possible match, so say so.
 
 ## 3. Check Claude Design is available
 
@@ -64,7 +64,7 @@ Assumptions:
 - <assumption>
 ```
 
-For an existing design, the first line is `Existing design: <link>`. Leave out `Covers` and `Assumptions` if you do not know them.
+For an existing design, the first line is `Existing design: <link>`. Leave out `Covers` and `Assumptions` if you do not know them. If it does not show this change, add `Not drawn yet: <what is missing>`.
 
 Standalone, offer the block for the engineer to add to the issue. Never edit or comment on the issue yourself. When called by `create-ticket`, hand the block back.
 
