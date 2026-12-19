@@ -239,6 +239,7 @@ A skill is a workflow you start by typing its name in Claude Code. `<...>` is re
 | Skill | Use it to |
 |---|---|
 | [`/team-os:create-ticket`](#create-ticket) | Turn a description into a GitHub issue |
+| [`/team-os:design-ui`](#design-ui) | Draft a UI proposal in Claude Design |
 | [`/team-os:implement-ticket`](#implement-ticket) | Take an issue to a draft pull request |
 | [`/team-os:review-pr`](#review-pr) | Review a pull request |
 | [`/team-os:address-review`](#address-review) | Work through review comments on your pull request |
@@ -255,11 +256,26 @@ A skill is a workflow you start by typing its name in Claude Code. `<...>` is re
 
 Turns a rough description into a GitHub issue with a problem, proposed change, acceptance criteria, scope and test notes. It looks for duplicates first, reads the code so the ticket names real files, and suggests splitting work that is too big for one pull request.
 
+If the work changes what users see, it also drafts a design with [`design-ui`](#design-ui) and puts the link in the issue. It creates that private canvas without asking first, unless the screen already has a design. Say "no design" to skip it.
+
 ```
 /team-os:create-ticket add FX rate caching
 ```
 
-**Asks you before:** creating the issue.
+**Asks you before:** creating the issue, and generating a new design when the screen already has one.
+
+### design-ui
+
+Drafts a screen as a design canvas in Claude Design and gives you the link. It follows the repository's own design tokens, rules and components, covers the empty, loading and error states that apply, and lists its assumptions. The design is a proposal: it never replaces the repository's source of truth, and the skill never edits your code or the issue.
+
+```
+/team-os:design-ui a settings screen with notification preferences
+/team-os:design-ui 42
+```
+
+It needs a Claude account with Claude Design. The canvas starts private, so share it before you send the link to teammates.
+
+**Asks you before:** generating a new design when the screen already has one.
 
 ### implement-ticket
 
