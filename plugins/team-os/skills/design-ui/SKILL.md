@@ -72,7 +72,7 @@ Standalone, offer the block for the engineer to add to the issue. Never edit or 
 
 If the engineer asks for changes to a proposal this skill made, update the SAME canvas. If it was made in an earlier session, find it by its `Proposal:` title or ask for the link. Read it again first, because people may have edited it by hand. Do not make a second canvas. Report what changed.
 
-Never edit an existing design found in step 2: it may be the source of truth. If the engineer wants it changed, offer a new proposal canvas based on it.
+Never edit any other existing design found in step 2: it may be the source of truth. If you are not sure this skill made it, ask. If the engineer wants it changed, offer a new proposal canvas based on it.
 
 ## Not this skill
 
