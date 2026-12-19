@@ -19,6 +19,8 @@ The ticket system is **GitHub Issues** in the repository you are standing in.
 - Ask the `librarian` subagent what the shared knowledge says about this project and its standards.
 - Look at the code the work touches (read-only) so the ticket names real files, modules or endpoints. Do not guess names.
 - If the description is ambiguous in a way that changes the scope, ask **one** short question. Otherwise carry on.
+- UI check: does the work build or change something a user sees (a new or changed screen, layout, component or visual state)? Backend, API, CLI, build, docs, refactors with no visible change, and a bug fix that only restores the intended look are not UI work. If it is unclear, that is the case for the one short question above. For work with no UI, carry on and do not mention design.
+- For UI work, unless the engineer said to skip the design, follow `/team-os:design-ui` with the description and what you already found in the code, so it does not repeat the reading. Do this before drafting. It does not ask first, except when a design already exists. If Claude Design is unavailable or fails, say so in one line and continue without a design.
 
 ## 3. Draft the issue
 
@@ -43,10 +45,13 @@ What this ticket deliberately does not do.
 How to verify it, and which tests to add.
 ```
 
+For UI work with a design, add the `## Design` section that `design-ui` returned to the draft, after `## Proposed change`. With no design, add no section and no empty heading.
+
 Suggest labels from the ones that already exist in the repo (`gh label list`); never invent new labels without asking. If the work is larger than one pull request, say so and propose splitting it into smaller tickets.
 
 ## 4. Approve, then create
 
 - Show the full draft and wait for the engineer to approve or edit it. **Do not create anything before approval.**
+- The engineer can ask for design changes (follow the Changes step of `design-ui`, then show the draft again) or drop the design (remove the section) before approving. When you show a draft with a new design, tell them the canvas is private until they share it. If the repo is public, the link in the issue is visible to everyone, though the canvas stays private.
 - Create it with the GitHub connector (`issue_write`, method `create`). If the connector is unavailable, use `gh issue create --title ... --body-file ...` with the body written to a temporary file.
 - Report the issue number and URL, and offer the next step: `/team-os:implement-ticket <number>`.
