@@ -262,7 +262,7 @@ If the work changes what users see, it also drafts a design with [`design-ui`](#
 /team-os:create-ticket add FX rate caching
 ```
 
-**Asks you before:** creating the issue.
+**Asks you before:** creating the issue, and generating a new design when the screen already has one.
 
 ### design-ui
 
