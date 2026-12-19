@@ -53,6 +53,6 @@ Suggest labels from the ones that already exist in the repo (`gh label list`); n
 ## 4. Approve, then create
 
 - Show the full draft and wait for the engineer to approve or edit it. **Do not create anything before approval.**
-- The engineer can ask for design changes (follow the Changes step of `design-ui`, then show the draft again) or drop the design (remove the section, and say the canvas stays in their Claude account until they delete it) before approving. When you show a draft with a new design, tell them the canvas is private until they share it. If the repo is public, the link in the issue is visible to everyone, though the canvas stays private.
+- The engineer can ask for design changes (follow the Changes step of `design-ui`, then show the draft again) or drop the design (remove the section; if this run created the canvas, say it stays in their Claude account until they delete it) before approving. When you show a draft with a new design, tell them the canvas is private until they share it. If the repo is public, the link in the issue is visible to everyone, though the canvas stays private.
 - Create it with the GitHub connector (`issue_write`, method `create`). If the connector is unavailable, use `gh issue create --title ... --body-file ...` with the body written to a temporary file.
 - Report the issue number and URL, and offer the next step: `/team-os:implement-ticket <number>`.
