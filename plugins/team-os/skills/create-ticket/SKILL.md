@@ -21,7 +21,7 @@ The ticket system is **GitHub Issues** in the repository you are standing in.
 - If the description is ambiguous in a way that changes the scope, ask **one** short question. Otherwise carry on.
 - UI check: does the work build or change something a user sees (a new or changed screen, layout, component or visual state)? Backend, API, CLI, build, docs, refactors with no visible change, and a bug fix that only restores the intended look are not UI work. If it is unclear, that is the case for the one short question above. For work with no UI, carry on and do not mention design.
 - If the description comes from `/team-os:triage-incident`, skip the design unless the engineer asks for one: its findings can hold incident evidence.
-- For other UI work, unless the engineer said to skip the design, follow `/team-os:design-ui` with the description and what you already found in the code, so it does not repeat the reading. Do this before drafting. It does not ask first, except when a design already exists. If Claude Design is unavailable or fails, say so in one line and continue without a new design. Still link an existing design of the screen if there is one.
+- For other UI work, unless the engineer said to skip the design, follow `/team-os:design-ui` with the description and what you already found in the code, so it does not repeat the reading. Do this before drafting. It does not ask first, except when a design already exists. If Claude Design is unavailable or fails, say so in one line and continue without a new design. If a canvas was already created, give its link, say it is incomplete, and keep it out of the draft. Still link an existing design of the screen if there is one.
 
 ## 3. Draft the issue
 
