@@ -105,6 +105,76 @@ apply()  { "$WORK_REPO/bin/apply-policy.sh" "$@"; }
   done
 }
 
+@test "apply turns off Claude commit and PR attribution" {
+  apply
+  run jq -c '.attribution' "$CLAUDE_HOME/settings.json"
+  [ "$output" = '{"commit":"","pr":""}' ]
+  run jq '.attribution' "$CLAUDE_HOME/team-os/managed-rules.json"
+  [ "$output" = "true" ]
+}
+
+@test "apply and remove keep the engineer's own attribution" {
+  echo '{"attribution":{"commit":"Assisted-by: AI"}}' > "$CLAUDE_HOME/settings.json"
+  apply
+  run jq -c '.attribution' "$CLAUDE_HOME/settings.json"
+  [ "$output" = '{"commit":"Assisted-by: AI"}' ]
+  run jq '.attribution' "$CLAUDE_HOME/team-os/managed-rules.json"
+  [ "$output" = "false" ]
+  apply --remove
+  run jq -c '.attribution' "$CLAUDE_HOME/settings.json"
+  [ "$output" = '{"commit":"Assisted-by: AI"}' ]
+}
+
+@test "apply treats a null attribution as unset" {
+  echo '{"attribution":null}' > "$CLAUDE_HOME/settings.json"
+  apply
+  run jq -c '.attribution' "$CLAUDE_HOME/settings.json"
+  [ "$output" = '{"commit":"","pr":""}' ]
+  run jq '.attribution' "$CLAUDE_HOME/team-os/managed-rules.json"
+  [ "$output" = "true" ]
+}
+
+@test "remove takes out the attribution Team OS added" {
+  apply
+  apply --remove
+  run jq '.attribution' "$CLAUDE_HOME/settings.json"
+  [ "$output" = "null" ]
+  run jq 'has("attribution")' "$CLAUDE_HOME/settings.json"
+  [ "$output" = "false" ]
+}
+
+@test "remove keeps an attribution the engineer edited after apply" {
+  apply
+  jq '.attribution.commit = "mine"' "$CLAUDE_HOME/settings.json" > "$SANDBOX/edited.json"
+  mv "$SANDBOX/edited.json" "$CLAUDE_HOME/settings.json"
+  apply --remove
+  run jq -c '.attribution' "$CLAUDE_HOME/settings.json"
+  [ "$output" = '{"commit":"mine","pr":""}' ]
+}
+
+@test "remove after a second apply still takes out the attribution" {
+  apply
+  apply
+  apply --remove
+  run jq 'has("attribution")' "$CLAUDE_HOME/settings.json"
+  [ "$output" = "false" ]
+}
+
+@test "an old ledger without attribution does not remove the engineer's value" {
+  echo '{"attribution":{"commit":"","pr":""}}' > "$CLAUDE_HOME/settings.json"
+  mkdir -p "$CLAUDE_HOME/team-os"
+  echo '{"deny":[],"ask":[]}' > "$CLAUDE_HOME/team-os/managed-rules.json"
+  apply --remove
+  run jq -c '.attribution' "$CLAUDE_HOME/settings.json"
+  [ "$output" = '{"commit":"","pr":""}' ]
+}
+
+@test "apply writes the no-ai-attribution behaviour rule" {
+  apply
+  run sed -n '/team-os:begin/,/team-os:end/p' "$CLAUDE_HOME/CLAUDE.md"
+  [[ "$output" == *"Co-Authored-By"* ]]
+}
+
 # --- enforced mode ---------------------------------------------------------
 managed_file() { echo "$TEAM_OS_MANAGED_DIR/managed-settings.d/50-team-os.json"; }
 
@@ -129,6 +199,8 @@ managed_file() { echo "$TEAM_OS_MANAGED_DIR/managed-settings.d/50-team-os.json";
   [ "$output" = "directory $WORK_REPO" ]
   run jq -r '.enabledPlugins["team-os@teamdata"]' "$f"
   [ "$output" = "true" ]
+  run jq -c '.attribution' "$f"
+  [ "$output" = '{"commit":"","pr":""}' ]
   run ls -l "$f"
   [[ "$output" == "-rw-r--r--"* ]]
   cmp "$SANDBOX/before.json" "$CLAUDE_HOME/settings.json"
@@ -180,6 +252,16 @@ managed_file() { echo "$TEAM_OS_MANAGED_DIR/managed-settings.d/50-team-os.json";
   [ -z "$output" ]
   echo '{"id":"deny-x","type":"deny","rule":"Bash(x:*)","why":"w","owner":"o"}' \
     > "$WORK_REPO/plugins/team-os/policy/rules/deny-x.json"
+  run apply --enforced --check
+  [ "$status" -eq 1 ]
+}
+
+@test "enforced check reports a file without attribution as stale" {
+  export TEAM_OS_MANAGED_DIR="$SANDBOX/managed"
+  apply --enforced
+  f="$(managed_file)"
+  jq 'del(.attribution)' "$f" > "$SANDBOX/no-attr.json"
+  cp "$SANDBOX/no-attr.json" "$f"
   run apply --enforced --check
   [ "$status" -eq 1 ]
 }

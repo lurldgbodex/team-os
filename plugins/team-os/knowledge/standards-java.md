@@ -1,6 +1,6 @@
 # Java standards
 
-Adds to `standards.md`; does not repeat or override it. Starter rules for the POC; the Java owners replace them via pull request.
+Adds to `standards.md`; does not repeat or override it. Starter rules; the Java owners replace them via pull request.
 
 Applies when the repo root has `pom.xml`, `build.gradle` or `build.gradle.kts`, with `src/main/java`. A Flutter app's `android/` folder does not count.
 
