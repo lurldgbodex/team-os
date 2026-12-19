@@ -24,7 +24,7 @@ Repo rules and tokens win over a design system where they conflict. Report the c
 
 ## 2. If a design already exists
 
-Show its link and where you found it. Then do the check in step 3. If a new design cannot be made, say so and use the existing link without asking. If it can, ask whether to use the existing design or generate a new one, and generate nothing until the engineer answers. If they use it, return that link as the result. A design of the same screen that does not show this change still counts: link it and say what is missing. A design of a different screen is reference, not a match. An artifact found only by its title is a possible match, so say so.
+Show its link and where you found it. Then do the check in step 3. If a new design cannot be made, say so and use the existing link without asking. If it can, ask whether to use the existing design or generate a new one, and generate nothing until the engineer answers. If they use it, return that link as the result. A design of the same screen that does not show this change still counts: link it and say what is missing. A design of a different screen is reference, not a match. An artifact found only by its title is a possible match: say so, and ask before using it, even when a new design cannot be made.
 
 ## 3. Check Claude Design is available
 
