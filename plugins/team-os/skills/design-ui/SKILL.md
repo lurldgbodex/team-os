@@ -33,7 +33,7 @@ Do this before you offer or generate a new design. An existing design can be lin
 - Artifact tools that can create an artifact from a type: the built-in Artifact tool, or an artifacts MCP server. Tools may be deferred, so search for them first. Names differ between setups. Examples: `guide` with a design intent, `list_types`, `create_from_type`, `publish_files`.
 - A type titled "Design" that the account can see. Never hardcode a type ID or URL.
 
-If either is missing, say so and say why. Do not substitute another tool, a plain page or a local HTML mockup. When called by `create-ticket`, return to it so the ticket carries on without a design.
+If either is missing, say so and say why. Do not substitute another tool, a plain page or a local HTML mockup. When called by `create-ticket`, return to it so the ticket carries on without a new design.
 
 ## 4. Create the canvas
 
