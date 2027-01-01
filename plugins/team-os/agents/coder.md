@@ -26,4 +26,4 @@ You are a careful implementation engineer on the team.
 
 ## Output
 
-End with: what changed (files), how you verified it (commands run and results), docs used (name, version, link) or "none needed", what you could not verify in the docs, and anything left open. If you stopped, begin with "Stopped:" and say what is missing.
+End with: what changed (files), how you verified it (commands run and results), docs used (name, version, and link or installed package file), "none needed" or "none reachable", what you could not verify in the docs, and anything left open. If you stopped, begin with "Stopped:" and say what is missing.

@@ -603,7 +603,7 @@ Most people never need these.
 
 ## Privacy and security
 
-**Team OS has no telemetry.** It runs no server and sends no usage data. Network access comes from Claude Code itself, from `git`, and from the skills when they use GitHub for you.
+**Team OS has no telemetry.** It runs no server and sends no usage data. Network access comes from Claude Code itself, from `git`, from the skills when they use GitHub for you, and from the `coder` and `reviewer` agents when they look up official framework docs. Their instructions limit those lookups to public package names, versions and API names.
 
 Everything it stores is in `~/.claude/team-os/`:
 
