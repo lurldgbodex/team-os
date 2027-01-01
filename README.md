@@ -297,7 +297,9 @@ Reviews a pull request against its linked issue and your standards: does it do w
 /team-os:review-pr
 ```
 
-**Asks you before:** posting findings to GitHub. It posts them as comments, and never approves or requests changes unless you ask for exactly that.
+It ends with a verdict and a recommended action, then offers approve, request changes, comment only or don't post. On your own pull request only comment only and don't post are offered.
+
+**Asks you before:** submitting anything to GitHub. It submits only the action you pick, and never merges.
 
 ### address-review
 
