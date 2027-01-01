@@ -36,7 +36,7 @@ Open `knowledge/index.md` (read first, "read it when"), then `agents/librarian.m
 ## 6. Idea to issue to draft PR to review (7 min)
 1. `/team-os:create-ticket <one-line idea>`: the draft issue is shown with acceptance criteria and waits for approval; approve and it is created.
 2. `/team-os:implement-ticket <number>`: issue fetched, plan shown for approval, `coder` subagent implements, tests run, draft PR opened with `Closes #<number>`, self-review.
-3. `/team-os:review-pr <PR number>`: `reviewer` subagent checks the diff against the issue's acceptance criteria; findings by severity; nothing is posted until you say so.
+3. `/team-os:review-pr <PR number>`: `reviewer` subagent checks the diff against the issue's acceptance criteria; findings by severity and a recommended action; nothing is posted until you pick one.
 Open `skills/create-ticket/SKILL.md`, `skills/implement-ticket/SKILL.md`, `skills/review-pr/SKILL.md` and `agents/reviewer.md`. Point out that workflows are just reviewed Markdown.
 Backup if the connector misbehaves: the skills fall back to `gh`; or paste the ticket text.
 

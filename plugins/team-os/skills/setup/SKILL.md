@@ -26,7 +26,7 @@ Then give the one-minute tour:
 - `/team-os:create-ticket <description>` drafts a GitHub issue and creates it once you approve.
 - `/team-os:design-ui <description or issue>` drafts a UI proposal in Claude Design from the repo's own design tokens and components, and returns the link. `create-ticket` uses it for UI work. The canvas starts private, so share it before sending the link to teammates.
 - `/team-os:implement-ticket 42` takes issue #42 to a draft PR that closes it.
-- `/team-os:review-pr 57` reviews pull request #57 and can post the findings as a review.
+- `/team-os:review-pr 57` reviews pull request #57, recommends approve or request changes, and submits the review you pick.
 - `/team-os:address-review 57` works through the review comments on your PR #57: lists them with a proposed action, fixes what you approve one commit per comment, and drafts replies. Nothing is pushed or posted until you say so.
 - `/team-os:onboard-repo` drafts a knowledge page for the repo you are in, from what is actually in it, and saves it to your personal notes once you approve. Session start suggests it when no knowledge page lists the repo you are in.
 - `/team-os:contribute <note>` proposes one of your personal notes to the shared knowledge: it strips personal and secret content, then opens a draft PR once you approve.
