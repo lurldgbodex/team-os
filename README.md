@@ -407,8 +407,8 @@ Agents are assistants with one job. Claude and the skills hand work to them, and
 | Agent | Job | Model | Can it change files? |
 |---|---|---|---|
 | `team-os:librarian` | Answers questions from the shared knowledge and your personal notes, and names its sources. Says so when a page is out of date or doesn't cover the question | Haiku | Only your personal notes, when you ask it to remember something |
-| `team-os:coder` | Writes one well-defined piece of code with tests, following your standards | Sonnet | Yes |
-| `team-os:reviewer` | Reviews a diff against the acceptance criteria and standards | Sonnet | No |
+| `team-os:coder` | Writes one well-defined piece of code with tests, following your standards and the official docs for your framework versions | Sonnet | Yes |
+| `team-os:reviewer` | Reviews a diff against the acceptance criteria and standards, including deprecated or wrong-version API use | Sonnet | No |
 
 The model is set in each agent's file in `plugins/team-os/agents/`.
 
@@ -603,7 +603,7 @@ Most people never need these.
 
 ## Privacy and security
 
-**Team OS has no telemetry.** It runs no server and sends no usage data. Network access comes from Claude Code itself, from `git`, and from the skills when they use GitHub for you.
+**Team OS has no telemetry.** It runs no server and sends no usage data. Network access comes from Claude Code itself, from `git`, from the skills when they use GitHub for you, and from the `coder` and `reviewer` agents when they look up official framework docs. Their instructions limit those lookups to public package names, versions and API names.
 
 Everything it stores is in `~/.claude/team-os/`:
 

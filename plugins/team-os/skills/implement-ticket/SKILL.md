@@ -30,11 +30,11 @@ If the repo's instructions require something before code (a design doc, an ADR, 
 
 ## 4. Plan
 
-Write a short plan: files to change, tests to add, risks. Show it to the engineer and wait for approval before coding.
+Write a short plan: files to change, tests to add, risks, and any frameworks or libraries the change relies on, with their versions read from the repo (see "Framework and library docs" in `standards.md`). Show it to the engineer and wait for approval before coding.
 
 ## 5. Implement
 
-- Delegate each well-scoped step to the `coder` subagent, giving it the plan step, the relevant standards and any approved design doc (link or quote it, and say the engineer approved it).
+- Delegate each well-scoped step to the `coder` subagent, giving it the plan step, the relevant standards, the frameworks and versions the plan names and any approved design doc (link or quote it, and say the engineer approved it).
 - Run the repo's test command after each step (as its instructions name it; see step 6). Fix failures before moving on.
 - Commit with Conventional Commits, referencing the issue, for example `feat(rates): cache FX rates (#42)`.
 
@@ -47,8 +47,8 @@ Write a short plan: files to change, tests to add, risks. Show it to the enginee
 
 - Push the branch and open a **draft** PR (GitHub connector `create_pull_request` with `draft: true`, or `gh pr create --draft`). Use the repository's pull request template if it has one.
 - Title: `<type>(<scope>): <summary> (#<issue>)`.
-- Body: what and why, how it was tested, screenshots if UI changed, the design doc path and its approval commit or comment link if step 3 produced one, and a line `Closes #<issue>` so merging closes the issue.
+- Body: what and why, how it was tested, screenshots if UI changed, the design doc path and its approval commit or comment link if step 3 produced one, the docs used, gathered from every coder result (with version, and link or installed package file), and anything unverified (omit if no docs were needed), and a line `Closes #<issue>` so merging closes the issue.
 
 ## 8. Self-review
 
-Run the `reviewer` subagent on your own diff, or follow `/team-os:review-pr` for the PR you just opened, but **do not post** the review. Fix what it finds as new commits. Then tell the engineer the PR link, the test results, and anything left for them to decide.
+Run the `reviewer` subagent on your own diff, or follow `/team-os:review-pr` for the PR you just opened, but **do not post** the review. Fix what it finds as new commits, and update the PR body if the fixes used more docs. Then tell the engineer the PR link, the test results, and anything left for them to decide.

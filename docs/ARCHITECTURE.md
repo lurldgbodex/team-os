@@ -44,7 +44,7 @@ Only `plugin.json` lives inside `.claude-plugin/`. Agents, skills and hooks sit 
 Markdown files with frontmatter (`name`, `description`, `model`, optional `tools`) and a system prompt.
 - `librarian` runs on **Haiku**: cheap, read-heavy work.
 - `coder` runs on **Sonnet**: writing code.
-- `reviewer` runs on **Sonnet**, read-only (tools limited to Read, Grep, Glob, Bash): reviewing diffs.
+- `reviewer` runs on **Sonnet**, read-only (tools limited to Read, Grep, Glob, Bash, WebFetch, WebSearch; web access is only for reading official docs): reviewing diffs.
 Pinning a model per agent is a cost and quality control, set once for the whole team.
 
 ### 3. Skills (`skills/<name>/SKILL.md`)
